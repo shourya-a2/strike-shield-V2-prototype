@@ -1501,3 +1501,63 @@ User: "I didn't mean literally an Easter egg... something like a funny thing com
 - The "You booped…" note and the "Secret critters found" count are removed. No points change.
 - Console hooks for reviews: __critter('chomper' | 'jelly') sends one across; __critterTap() splats one; __critterZap() zaps one.
 - Backup: scratchpad mapbattle-station.v63-before-splat.html.
+
+## 2026-11-03: mapbattle-station, premium pass: the story, cleaner motion, a real finale
+
+User: go through the whole game and make it feel premium and polished; explain why you answer questions; the question music feels like getting it wrong; check before removing the creatures. Agreed in chat: "Charge your laser" story, remove the creatures, do all ten fixes plus music.
+- Story: each right answer fires a bolt of energy from your card into the meter; the cell lights when it lands, and three cells charged flash the meter. Each question arrives as a transmission (a bright line scans down the card). A wrong answer fizzles at the card.
+- Intro, five beats: your land; Answer right to charge your laser (the meter lights cell by cell, with a tip under it); Strike to shrink their land; Shield to protect yours (a dome closes on your land); Biggest land wins. Dots and Skip moved to the top.
+- Creatures removed (no spawning, no SPLAT).
+- Your own ship now sits on your land, with your tag under it like everyone's. Classmates' ships vary a little in tint and angle.
+- Lands are spread when each turn opens, and after the teacher's Shuffle, so none overlap, with room for name tags. The biggest land is a bit smaller (radius up to 0.96 of a square, was 1.15).
+- The battlefield fades out at its edges instead of ending on a hard rectangle; the idle radar sweep is quieter.
+- Rank holds while you answer and changes between questions, or when a strike involves you, with a green ▲ or red ▼. It shows "–" before your first answer.
+- Turn opening: the map no longer flashes zoomed in before the radar scan; the question fades as the warp starts; stars, then the scan finds every ship, then they appear.
+- Strike: one rounded target zone instead of a grid of squares; smaller damage tags; after the blast, a line says who you hit and the total ("Hit 3 −900 · 1 shielded").
+- Card names: "Shield" and "Strike" (was "Classic shield/strike"; the live game still says Classic). Strike's line is "Hit an area".
+- Finale: your place, your ship (with a crown at 1st), points and title, strikes landed, players hit, shield saves, biggest swing, the top 3, and Play again.
+- Teacher view: one rank per player (ties broken by name).
+- Music: it no longer drops to 45% for every question (that dip sounded like losing); it stays at 78% and rises with each charged cell. The right answer is a bright rising chime that climbs with the meter; a wrong answer is one soft tone, with no falling pitch.
+- Checked headless at 1366×657 through the whole game, with reduced motion and after Shuffle: no errors, no overlapping lands. Frame times with the processor slowed 6× are the same as before (17 ms on questions, turn and aim; warp 50 ms).
+
+
+## 2026-11-13: mapbattle-station, feedback pass: the world, the reason, a strike worth seeing
+
+Team feedback after playing: not drawn in (no world set-up, no reason to answer), a successful strike is silent and too quick, no way to tell what a strike is worth, questions arrive abruptly, the minimap and the meter's ship icon are unclear, the meter's value is unclear, and clustered players get hit while loners are safe.
+
+- **An opening before the map intro.** The class fleet flies in; three lines: "Your class is a fleet", "Every ship holds land", "Biggest land wins". Why: the game started at the mechanics; this sets the world in about 6 s, with Skip.
+- **Every set of questions opens with its reason.** "Charge your laser" / "Recharge your laser" and "Battle in 3", for about a second, before the card arrives. Why: the questions arrived without a reason.
+- **A strike steals.** The target loses points and the striker gains them (yours and classmates'). Why: the team read it as stealing already; it makes the value easy to grasp and every hit a gain you can see. Rule change from live.
+- **What a strike is worth, shown at every step.** The meter shows "+300 per hit"; the Strike card says "Steal 300 each"; while aiming, a gold tag by the reticle shows the total ("+900 to you").
+- **A countdown under the meter** ("Battle in 2"). Why: the meter and its ship icon didn't say that filling it leads to the battle. The ship icon stays: it carries your shield and who struck you.
+- **The landing is a moment.** Flash, push-in, each ship hit flares, then a "Double hit" banner with faces counts up what you stole and flies it into your points, with a fanfare. Blocked strikes get a blue "Blocked" banner. The cockpit now closes about 4.5 s after the hit (was 3.8 s).
+- **The radar is centred on you** and shows who is close enough to be caught in the same blast (red dots inside a dashed ring, "3 near you"). Why: its value was unclear; now it answers "am I in a crowd?".
+- **Clustering stays as strategy.** Lands are rearranged every turn, so no one stays isolated for free; the intro's Shield beat now says "Crowds get hit most" and the radar shows your crowd.
+
+- **Follow-up, same day.** The radar is retired (hidden): it showed things but did nothing. The meter is now three slim bars with 100 / 300 / 500 written on them, and one line under it ("Steal per hit · Battle in 2"); the old wedge, bolt and "+300 per hit" are gone. Why: the meter was bulky and its value unclear.
+- **The right answer sounds right.** A bright two-note bell going up replaces the chord; the low rising "whoomp" when a cell lit (which read as a miss) is now a soft high sparkle.
+- **Collisions glide.** A strike sends the lands it hits sliding away; they slow down and bounce off the lands they meet, which glide on in turn (a small physics simulation), with a soft knock sound. Before, every land jumped to its final spot at once with a sharp twist.
+
+- **Follow-up, same day (2).** Tried keeping the battlefield on screen while you answer (tilted below the cockpit glass, tilting up into the battle). Rejected: it read as a screen, not a battlefield; back to the warp. The gold "+1,500 to you" total while aiming is gone: players add it up themselves from each land's tag. One tutorial only: the fleet opening goes straight to the first question; the five-beat map intro is retired. Ships on the battlefield cruise a slow loop inside their land, nose first (an old `transform:none!important` had been silently stopping every ship animation, including the earlier float).
+- **Open:** why you answer questions. "Charge your laser" doesn't answer it (where is the laser, what is it for). The designer is still thinking; a direction proposed in the session: each set opens with a real situation from the battle (who just hit you, who leads, who is near) and the questions are how you act on it.
+
+- **Ships fly, lands go with them.** Not a loop inside a fixed circle: each ship flies slowly around the battlefield (12 to 24 px/s), nose first, with its land travelling under it; lands turn back at the edges and nudge apart. While aiming, the zone stays put and ships drift through it, so timing the shot matters. They hold still while a strike plays out.
+
+- **The aiming look, everywhere on the battlefield.** The designer liked the neon look after pressing Strike. The battlefield before you choose now has the same neon cockpit round the edges and the plus grid (it was faded to 16%). While aiming, the ships the blast would hit all turn one neon red with a red ring on their land, so it's clear who you're targeting.
+- **HUD icon:** a strike bolt replaces the ship (dim when empty, glowing when full).
+
+- **"Charge your laser" is dropped.** The per-set banner ("Charge your laser / Recharge your laser · Battle in 3") is gone, and so is the cockpit cannon tried alongside it (a gun in the free band between the question card and the answers, charging chamber by chamber, firing on your turn). The designer, on seeing it: it did not read as a gun, and the whole narrative did not make sense. Questions now come straight in. The meter bars (100 / 300 / 500) and the line under them ("Steal per hit · Battle in 2") stay, since those are facts rather than story.
+- **Still open, and now the main gap:** why a student answers at all, and how the question half and the battle half become one game. Tried and rejected so far: a text banner per set; the battlefield tilted below the cockpit glass; a cockpit cannon you charge.
+
+- **A rival per set, and answers that pay out now.** The questions used to bank: three answers filled a bar and nothing happened until the turn. Now each set opens on a real situation (who just hit you, else the leader, else the closest), shown as a card above the question, and every right answer takes 100 off that player immediately and gives it to you. The strike (100 / 300 / 500 per player hit) is still the big swing; the questions are a steady drip against a named opponent. The rival stays ringed in red on the battlefield, so the two halves share a subject.
+- **Why this, after three rejected attempts:** a banner, a tilted battlefield and a cockpit cannon all tried to explain or decorate the cut between question and battle. This one changes the rule instead: the reward is immediate, lands on another player, and is visible on screen as it happens.
+- **To tune:** the drip is 100 a question (300 a set, against a strike's 500 per player hit) — one number, `DRIP`, in the last script block.
+
+- **The rival per set is removed.** Built and rejected the same day: a card above the question naming a rival from real state, each right answer taking 100 off them in view, the same player ringed on the battlefield. The designer, on playing it: not working. Back to questions with no framing.
+- **Four attempts now rejected** on "why do I answer questions": a text banner per set; the battlefield tilted below the cockpit glass; a cockpit cannon you charge; a rival you drain as you answer. Worth treating as a design problem to settle away from the prototype before building a fifth.
+
+- **Shields are visible once you aim, not before.** While you answer, a classmate's shield is hidden. The moment you pick Strike, every shielded land shows a pale dome with a shield emblem. A shielded land inside the blast turns blue rather than red and reads "Blocked", and it no longer counts toward the total the aim promises (before, it showed "−500" for a hit that could never land). Why: the designer wants the choice of where to fire to be informed, while answering stays blind.
+
+- **The correct-answer sound.** It still read as a miss, and the cue itself was not the cause: a right answer gains 600, which usually passes someone in the rankings, which played `passed.ogg` — a one-second sample landing on top of the cue and finishing after it. That sample is replaced by two quick rising notes from the same synth, timed to sit under the answer cue. The correct cue itself is now a four-note major arpeggio with the last note held (it was two bell notes), climbing a tone for each cell of the meter.
+
+- **The launch is the round's high point.** The designer's main note: the cockpit-to-arena transition should be the emotional highlight, so answers feel like preparation for something. Before, it was ~4.2 s of which the middle ~2 s was an almost empty radar sweep, and nothing in it referred to what you had just done. Now three beats, all scaled by how many you got right: (1) a readback — the cockpit dims, your meter bars flash back one at a time with rising notes while the engines spin up; (2) the punch — the cockpit rushes past the camera with streaks and a whoosh; (3) the declaration — the battlefield opens and a title card states what you bring ("MAX POWER · STEAL 500 EACH" in gold at 3 of 3, down to a muted blue "NO CHARGE · SHIELD ONLY" at none), with its own chord, before the cards rise. The first turn's scan was cut from 2.45 s to 1.68 s to take the dead time out of the middle.

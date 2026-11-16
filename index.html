@@ -2204,13 +2204,13 @@ const P = { pickList: true, cockq: true, strip: false, charge: true, slow: false
 let NAMES = rosterFor(P.size); // classmates, alphabetical; Maya is you
 /* each turn offers exactly one strike and one shield (M4). Names and lines match the live game's copy (M12, M14) */
 const STRIKES = {
-  standard: { n: 'Classic strike', d: 'Strike an area' },
+  standard: { n: 'Strike', d: 'Hit an area' },  /* premium pass: live copy says "Classic strike"; plain "Strike" reads better */
   precision: { n: 'Precision strike', d: 'Takes 50% of their power' },
   swap: { n: 'Swap strike', d: 'Swap power with anyone' },
   stealth: { n: 'Stealth strike', d: "−500, and they won't know it was you" },
 };
 const SHIELDS = {
-  standard: { n: 'Classic shield', d: 'Blocks the next strike' },
+  standard: { n: 'Shield', d: 'Blocks the next strike' },
   absorb: { n: 'Absorption shield', d: 'Turns one strike into +500 for you' },
   deflect: { n: 'Deflector shield', d: 'Sends one strike on to someone else' },
   stealth: { n: 'Stealth shield', d: 'Hides you from strikers for 20 s' },
@@ -3534,7 +3534,7 @@ function effectOf(variant, att, vic) {
   if (variant === 'swap') { const a = pw(att), b = pw(vic); if (a !== b) { d[att] = b - a; d[vic] = a - b; } }
   /* Precision: half of what the target has. With nothing (or less than nothing) there is nothing to take; the real amount comes from the server */
   else if (variant === 'precision') { const share = att === 'Maya' && S.charge ? .5 * S.charge / CH_MAX : .5, loss = Math.round(Math.max(0, pw(vic)) * share); if (loss) d[vic] = -loss; }
-  else d[vic] = -(att === 'Maya' && S.charge ? S.charge : Math.round(P_HIT * (att !== 'Maya' && window.__rivalK || 1) / 10) * 10);
+  else { const v = att === 'Maya' && S.charge ? S.charge : Math.round(P_HIT * (att !== 'Maya' && window.__rivalK || 1) / 10) * 10; d[vic] = -v; /* a strike steals: the striker gains what the target loses */ if (att !== vic) d[att] = v; }
   return d;
 }
 function deflectTo(att, vic) {
@@ -5516,7 +5516,7 @@ body.rm .qrock{animation:none}
   const wrap = (name, fn) => { const f = window[name]; if (typeof f !== 'function') return; window[name] = function (...a) { return fn.call(this, f, a); }; };
   const at = (ms, k) => setTimeout(() => play(k), P.rm ? Math.min(ms, 200) : ms);
   /* answering */
-  wrap('answer', (f, a) => { const live = S.phase === 'question' && !S.answered && !S.briefing; const ok = a[0] === curQ().c; const r = f(...a); if (live) play(ok ? 'right' : 'wrong'); return r; });
+  wrap('answer', (f, a) => { const live = S.phase === 'question' && !S.answered && !S.briefing; const ok = a[0] === curQ().c; const r = f(...a); if (live) (window.__answerCue && on ? window.__answerCue : play)(ok ? 'right' : 'wrong'); return r; });
   /* the charge cell drops in, then the two cards */
   wrap('lootDrop', (f, a) => { play('charge'); at(540, 'turn'); return f(...a); });
   wrap('openCockpit', (f, a) => { if (P.rm) play('turn'); return f(...a); });
@@ -6107,18 +6107,22 @@ body.rm .mapv .wrap{transition:none}
   function aim(t) {
     if (M.busy || A.mode !== 'map') return;
     if (t && !isSelf(t)) { window.SFX?.play('hover'); M.cross && (M.cross.classList.remove('pop'), void M.cross.offsetWidth, M.cross.classList.add('pop')); }
-    M.aim = t; M.wrap.querySelectorAll('.cell').forEach(e => e.classList.remove('l1', 'l2', 'l3')); M.wrap.querySelectorAll('.base').forEach(e => e.classList.remove('hit')); M.wrap.querySelectorAll('.pred').forEach(e => e.remove());
+    M.aim = t; M.wrap.querySelectorAll('.cell').forEach(e => e.classList.remove('l1', 'l2', 'l3')); M.wrap.querySelectorAll('.base').forEach(e => e.classList.remove('hit', 'blk')); M.wrap.querySelectorAll('.pred').forEach(e => e.remove());
     const tip = M.el.querySelector('.tip'), x = M.cross || (M.cross = fx('mb-cross', 0, 0));
     if (!t || isSelf(t)) { x.classList.remove('on'); tip.innerHTML = t ? 'That would hit you. Pick another spot' : 'Aim at a plus between lands'; window.MBP?.idle(t ? 'self' : 'none'); return; }
     const p = tgtXY(t); x.style.left = p.x + 'px'; x.style.top = p.y + 'px'; x.classList.add('on'); x.classList.toggle('jn', t.j);
     const b = blastOf(t);
     b.cells.forEach(o => M.wrap.querySelector(`.cell[data-c="${o.c}"]`)?.classList.add('l' + o.lvl));
     let tot = 0;
-    b.who.forEach(w => { baseEl(w.nm)?.classList.add('hit'); tot += w.amt; const bp = baseXY(w.nm); const e = fx('pred', bp.x, bp.y - radius(w.nm) - 12); e.textContent = '−' + w.amt; });
+    /* a shield you can see once you're aiming: that player shows "Blocked" and isn't counted in the total */
+    b.who.forEach(w => { const sh = shieldOf(w.nm), blk = !!sh && sh.type !== 'stealth';
+      baseEl(w.nm)?.classList.add('hit'); if (blk) baseEl(w.nm)?.classList.add('blk'); else tot += w.amt;
+      const bp = baseXY(w.nm); const e = fx('pred' + (blk ? ' blk' : ''), bp.x, bp.y - radius(w.nm) - 12); e.textContent = blk ? 'Blocked' : '−' + w.amt; });
     window.MBP?.aim(t, b, tot);
     /* the exact selected cell gets its own crisp outline */
     M.wrap.querySelectorAll('.cell.sel').forEach(e => e.classList.remove('sel')); if (!t.j) M.wrap.querySelector(`.cell[data-c="${t.c}"]`)?.classList.add('sel');
-    tip.innerHTML = b.who.length ? `Hits <b>${b.who.length}</b> · ${b.who.map(w => w.nm).join(', ')} · up to <b>−${fmtP(tot)}</b>` : 'Nobody here. Move closer to a base';
+    const open = b.who.filter(w => { const sh = shieldOf(w.nm); return !sh || sh.type === 'stealth'; });
+    tip.innerHTML = open.length ? `Hits <b>${open.length}</b> · ${open.map(w => w.nm).join(', ')} · up to <b>−${fmtP(tot)}</b>` : b.who.length ? 'All shielded here' : 'Nobody here. Move closer to a base';
   }
   function fx(cls, x, y, html) { const e = document.createElement('div'); e.className = cls; e.style.left = x + 'px'; e.style.top = y + 'px'; if (html) e.textContent = html; M.wrap.appendChild(e); return e; }
   function floatTag(t, x, y, cls) { const e = fx('mb-dmg ' + (cls || ''), x, y, t); if (!P.rm) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none', offset: .2 }, { opacity: 1, offset: .8 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 1800, fill: 'forwards' }); later(() => e.remove(), 1850); }
@@ -6141,18 +6145,18 @@ body.rm .mapv .wrap{transition:none}
         const amt = w.amt, sh = shieldOf(w.nm), bp = baseXY(w.nm);
         if (sh && sh.type !== 'stealth') { useShield(w.nm); blocked.push(w.nm); floatTag('Blocked', bp.x, bp.y - 30, 'blk'); }
         else { setPw(w.nm, pw(w.nm) - amt); hit.push(`${w.nm} −${amt}`); floatTag(`−${amt}`, bp.x, bp.y - 30, 'big'); const be = baseEl(w.nm); if (be) { const dx = bp.x - p.x, dy = bp.y - p.y, d = Math.hypot(dx, dy) || 1; be.style.setProperty('--kx', (dx / d * 14).toFixed(1) + 'px'); be.style.setProperty('--ky', (dy / d * 14).toFixed(1) + 'px'); be.classList.remove('knock'); void be.offsetWidth; be.classList.add('knock'); later(() => be.classList.remove('knock'), 700); } }
-        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt } });
+        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt, Maya: amt } });
         remember('Maya', w.nm, !sh);
       });
       later(() => { sizes(); drawTrails(); }, 250);
-      M.wrap.querySelectorAll('.base').forEach(e => e.classList.remove('hit')); M.wrap.querySelectorAll('.pred').forEach(e => e.remove()); M.wrap.querySelectorAll('.cell').forEach(e => e.classList.remove('l1', 'l2', 'l3'));
+      M.wrap.querySelectorAll('.base').forEach(e => e.classList.remove('hit', 'blk')); M.wrap.querySelectorAll('.pred').forEach(e => e.remove()); M.wrap.querySelectorAll('.cell').forEach(e => e.classList.remove('l1', 'l2', 'l3'));
       const res = document.createElement('div'); res.className = 'res';
       res.innerHTML = `<b>${hit.length ? `Hit ${hit.length} ${hit.length === 1 ? 'player' : 'players'}` : 'All blocked'}</b>${hit.join(' · ')}${blocked.length ? `${hit.length ? '<br>' : ''}${blocked.join(', ')}'s shield${blocked.length > 1 ? 's' : ''} blocked it` : ''}`;
       M.el.querySelector('.tip').style.visibility = 'hidden';
-      { const lost = b.who.filter(w => !blocked.includes(w.nm)).reduce((a, w) => a + w.amt, 0); window.MBP?.result(hit.length, lost, blocked); }
+      { const lost = b.who.filter(w => !blocked.includes(w.nm)).reduce((a, w) => a + w.amt, 0); /* a strike steals: what they lose, you gain */ if (lost) setPw('Maya', pw('Maya') + lost); window.MBP?.result(hit.length, lost, blocked); }
       announce(`${res.textContent}.`);
       M.wrap.querySelectorAll('.cell.sel').forEach(e => e.classList.remove('sel'));
-      later(() => { window.MBP?.hide(); M.el.querySelector('.tip').style.visibility = ''; M.el.classList.remove('aiming'); M.busy = false; A.mode = null; riseQuestion(); }, P.rm ? 2000 : 3800);
+      later(() => { window.MBP?.hide(); M.el.querySelector('.tip').style.visibility = ''; M.el.classList.remove('aiming'); M.busy = false; A.mode = null; riseQuestion(); }, P.rm ? 2600 : 4600);
     }, fall);
   }
   window.openMap = function () {
@@ -6506,7 +6510,7 @@ body.rm .mapv.scan .wrap,body.rm .mapv .pingring,body.rm .mapv .scanlabel{animat
      Timings (ms from the start of the scan) live in SCAN_TL: "full" plays on the first turn of a game,
      "quick" on every turn after, so a repeat visit doesn't wait for the whole show. ===== */
   const SCAN_TL = {
-    full:  { sweep: 300, turn: 950, expand: 1300, fleet: 1800, land: 220, done: 2450 },
+    full:  { sweep: 200, turn: 620, expand: 880, fleet: 1180, land: 170, done: 1680 },
     quick: { sweep: 120, turn: 600, expand: 760,  fleet: 1020, land: 160, done: 1500 },
   };
   let scanT = [];
@@ -6620,7 +6624,7 @@ body.rm .mapv.scan .wrap,body.rm .mapv .pingring,body.rm .mapv .scanlabel{animat
            No cap at the neighbours: circles may overlap as see-through areas, so every right answer and every strike shows */
         const all = ['Maya', ...NAMES], max = Math.max(QS.length * P_RIGHT, ...all.map(pw)), cell = Math.min(M.cw, M.ch);
         /* below zero points a circle keeps shrinking (to a floor), so a strike on an empty land still shows */
-        const pv = pw(nm), rr = cell * (pv >= 0 ? .3 + .85 * Math.sqrt(pv / max) : Math.max(.12, .3 + .18 * pv / 1000));
+        const pv = pw(nm), rr = cell * (pv >= 0 ? .3 + .66 * Math.sqrt(pv / max) : Math.max(.12, .3 + .18 * pv / 1000));
         (M.cr = M.cr || new Map()).set(nm, rr); w = h = Math.round(rr * 2) + 'px';
       } else { w = Math.round(M.cw - 10) + 'px'; h = Math.round(M.ch - 10) + 'px'; }
       if (t.style.width !== w) t.style.width = w; if (t.style.height !== h) t.style.height = h;
@@ -6783,8 +6787,8 @@ body.rm .mapv .idle-sweep,body.rm .mapv .base .ship,body.rm .mapv .terr{animatio
 @keyframes waveOut{from{width:20px;height:20px;opacity:1}to{width:var(--wr);height:var(--wr);opacity:0}}
 .mapv .cell.flash{animation:cellFlash .5s ease-out var(--fd) both}
 @keyframes cellFlash{0%{background:rgba(255,230,210,.75)}100%{background:rgba(255,107,85,0)}}
-.mapv .base.knock{animation:knock .7s cubic-bezier(.2,.8,.3,1)}
-@keyframes knock{20%{transform:translate(var(--kx),var(--ky)) rotate(8deg);filter:brightness(2.2)}100%{transform:none;filter:none}}
+.mapv .base.knock{animation:knock .9s ease-out}
+@keyframes knock{0%{transform:none}25%{transform:rotate(6deg);filter:brightness(1.8)}55%{transform:rotate(-3deg)}100%{transform:none;filter:none}}
 .mapv.punch .wrap{animation:punch .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes punch{30%{transform:scale(1.035)}}
 .mb-dmg.big{font-size:28px!important;animation:dmgBig 1.6s cubic-bezier(.2,.9,.3,1) forwards!important}
@@ -6994,7 +6998,7 @@ body.rm .mapv .base.me::after{animation:none;opacity:.6}
   { const sel = $('#pc-track'), d = sel && [...sel.options].find(o => o.defaultSelected); if (d) sel.value = d.value; }
   window.__track = $('#pc-track')?.value || 'off';
   const ended = () => S && (S.phase === 'end' || S.phase === 'end-map');
-  function level() { const turn = S && S.phase !== 'question' && !ended(); return (LEVEL[window.__track] || .5) * (turn ? 1 : .45); }
+  function level() { const turn = S && S.phase !== 'question' && !ended(); return (LEVEL[window.__track] || .5) * (turn ? 1 : Math.min(1, .78 + .07 * (S.bars || 0))); }  /* premium pass: was .45 while answering, and that drop on every question sounded like losing. Now it stays up and rises as your laser charges */
 
   /* ===== "Calm to battle": one 100 BPM loop in three intensities, all running in sync; the game crossfades between them.
      Like Kahoot's question music, calm while you think and building to the fight: calm while answering, build when one right answer
@@ -7736,22 +7740,26 @@ body.lite #qradar .qr-d{animation:none}
   /* each classmate's blip sits where their ship is on the battlefield, squeezed from the rectangle into the circle */
   const place = () => {
     const M = window.MAPB; if (!M?.wrap || !M.baseXY || !S) return;
-    const W = M.wrap.clientWidth || 1, H = M.wrap.clientHeight || 1, ins = 55; // dots area is 110px across
-    const pts = NAMES.map(nm => { const p = M.baseXY(nm); if (!p) return null; let x = (p.x / W - .5) * 2, y = (p.y / H - .5) * 2;
-      const X = x * Math.sqrt(1 - y * y / 2), Y = y * Math.sqrt(1 - x * x / 2); return { nm, x: ins + X * ins * .86, y: ins + Y * ins * .86 }; }).filter(Boolean);
+    const W = M.wrap.clientWidth || 1, ins = 55; // dots area is 110px across
+    /* centred on you: each blip sits where that ship is relative to yours; ships out of range sit faint on the rim */
+    const me = M.baseXY('Maya'), U = W * .36; if (!me) return;
+    const pts = NAMES.filter(nm => nm !== 'Maya').map(nm => { const p = M.baseXY(nm); if (!p) return null; let x = (p.x - me.x) / U, y = (p.y - me.y) / U; const d = Math.hypot(x, y), far = d > 1; if (far) { x /= d; y /= d; }
+      return { nm, far, x: ins + x * ins * .86, y: ins + y * ins * .86 }; }).filter(Boolean);
+    window.__radarU = U;
     const k = pts.map(p => p.nm + p.x.toFixed(0) + p.y.toFixed(0)).join('|'); if (k === sig) return; sig = k;
     const now = performance.now() % T;
     sweep.style.animationDelay = -now + 'ms';
     dots.innerHTML = pts.map(p => { const th = (Math.atan2(p.x - ins, -(p.y - ins)) * 180 / Math.PI + 360) % 360;
       const bd = ((((th / 360) * T - now) % T) + T) % T - T;
       const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 2;
-      return `<span class="qr-d" data-n="${p.nm}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;--bd:${bd.toFixed(0)}ms;--dd:${(6 + Math.random() * 5).toFixed(1)}s;--dl:${(-Math.random() * 8).toFixed(1)}s;--dx:${(Math.cos(a) * r).toFixed(1)}px;--dy:${(Math.sin(a) * r).toFixed(1)}px"><i></i></span>`; }).join('');
+      return `<span class="qr-d${p.far ? ' far' : ''}" data-n="${p.nm}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;--bd:${bd.toFixed(0)}ms;--dd:${(6 + Math.random() * 5).toFixed(1)}s;--dl:${(-Math.random() * 8).toFixed(1)}s;--dx:${(Math.cos(a) * r).toFixed(1)}px;--dy:${(Math.sin(a) * r).toFixed(1)}px"><i></i></span>`; }).join('');
   };
   const tick = () => {
     if (!S) return;
     const M = window.MAPB, card = $('#mycard');
     const show = !!M?.el && M.el.classList.contains('mini') && !M.el.classList.contains('rhold') && !M.el.classList.contains('shrink') && !card?.hidden;
-    R.classList.toggle('on', show);
+    /* the radar is retired for now (feedback 2026-11-13): it never shows */
+    R.classList.toggle('on', false && show);
     if (card && card.offsetParent) { R.style.top = card.offsetTop + 'px'; R.style.right = (G.offsetWidth - card.offsetLeft + 12) + 'px'; }
     else { R.style.top = '13px'; R.style.right = '24px'; }
     R.classList.toggle('sh', !!liveShield(S.shield));
@@ -9714,7 +9722,8 @@ body.rm .critters{display:none!important}
   const sky = $('#sky'); if (!sky) return;
   const layer = document.createElement('div'); layer.className = 'critters'; layer.setAttribute('aria-hidden', 'true'); sky.appendChild(layer);
   const live = [];
-  const on = () => document.body.classList.contains('st2') && !P.rm;
+  /* premium pass: the creatures are retired (they pulled focus while you read a question). Nothing spawns */
+  const on = () => false;
   function spawn(kind) {
     if (!on() || live.length >= 2) return;
     const k = kind || (Math.random() < .55 ? 'chomper' : 'jelly'), K = KINDS[k], W = layer.clientWidth, H = layer.clientHeight;
@@ -10051,7 +10060,7 @@ body.st2.teal .mapv .ftip,body.st2.teal .ftue-card{background:rgba(3,26,32,.96)}
     const nb = NAMES.map(n => ({ n, d: Math.hypot(m.baseXY(n).x - mp.x, m.baseXY(n).y - mp.y) })).sort((a, b) => a.d - b.d)[0]?.n;
     const nt = nb && terrOf(nb);
     const shade = document.createElement('div'); shade.className = 'ftue-shade'; m.el.appendChild(shade);
-    const bar = document.createElement('div'); bar.className = 'ftue-bar'; bar.innerHTML = '<span class="ftue-dots">' + '<i></i>'.repeat(4) + '</span><button class="ftue-skip" type="button">Skip intro</button>'; G.appendChild(bar);
+    const bar = document.createElement('div'); bar.className = 'ftue-bar'; bar.innerHTML = '<span class="ftue-dots">' + '<i></i>'.repeat(5) + '</span><button class="ftue-skip" type="button">Skip intro</button>'; G.appendChild(bar);
     let tip = null, card = null, crown = null, step = -1, tmr = 0, done = false, fo = null;
     const focus = (nm, pad) => { fo = { nm, pad }; place(); };
     const say = (nm, html, cls, scale = 1) => { tip?.remove(); tip = document.createElement('div'); tip.className = 'ftip ' + (cls || ''); tip._nm = nm; tip._sc = scale; tip.innerHTML = html; m.wrap.appendChild(tip); place(); };
@@ -10059,24 +10068,30 @@ body.st2.teal .mapv .ftip,body.st2.teal .ftue-card{background:rgba(3,26,32,.96)}
     function place() {
       const sc = nm => nm === 'Maya' ? parseFloat(me.style.scale || 1) : nm === nb ? parseFloat(nt?.style.scale || 1) : 1;
       if (fo) { const p = m.baseXY(fo.nm), rr = (m.cr.get(fo.nm) || 30) * sc(fo.nm) + fo.pad; shade.style.setProperty('--fx', p.x + 'px'); shade.style.setProperty('--fy', p.y + 'px'); shade.style.setProperty('--fr', Math.round(rr) + 'px'); }
-      if (tip?._nm) { const p = m.baseXY(tip._nm), r = (m.cr.get(tip._nm) || 30) * tip._sc, below = p.y - r < 175; tip.classList.toggle('below', below); tip.style.left = Math.max(190, Math.min(m.wrap.clientWidth - 190, p.x)) + 'px'; tip.style.top = (below ? p.y + r : p.y - r) + 'px'; }
+      if (tip?._nm) { const p = m.baseXY(tip._nm), r = (m.cr.get(tip._nm) || 30) * tip._sc, below = p.y - r < 175; tip.classList.toggle('below', below); tip.style.left = Math.max(190, Math.min(m.wrap.clientWidth - 190, p.x)) + 'px'; tip.style.top = (below ? p.y + r + (tip._nm === 'Maya' ? 26 : 0) : p.y - r) + 'px'; }
       if (crown) { const p = m.baseXY('Maya'); crown.style.left = p.x + 'px'; crown.style.top = (p.y - (m.cr.get('Maya') || 30) * sc('Maya')) + 'px'; }
     }
     const pin = setInterval(() => { if (done) return clearInterval(pin); place(); }, 90);
     const r0 = m.cr.get('Maya') || 30;
     [me, nt].forEach(t => t && t.classList.add('fdemo'));
+    /* premium pass: the story in five beats. Your land; right answers charge your laser (the meter fills, cell by cell);
+       Strike shrinks their land; Shield protects yours; biggest land wins */
+    let mtip = null, dome = null;
+    const meterTip = html => { tip?.remove(); tip = null; mtip?.remove(); mtip = document.createElement('div'); mtip.className = 'ftip mtip'; mtip.innerHTML = html; G.appendChild(mtip); };
     const STEPS = [
       () => { focus('Maya', 26); say('Maya', '<b>This circle is your land</b>Look for your You tag'); announce('This circle is your land.'); },
-      () => { me.style.scale = '1.5'; band(me, r0, r0 * 1.5); focus('Maya', 26); window.SFX?.play('passed'); say('Maya', '<b>Answer right</b>and your land grows', 'grow', 1.5); announce('Answer right and your land grows.'); },
-      () => { if (!nt) return next(); const a = m.baseXY('Maya'), b = m.baseXY(nb), rn = m.cr.get(nb) || 30; shade.classList.add('off'); try { window.JUICE?.missile(m, a, b, 520); } catch (e) {} window.SFX?.play('fire');
+      () => { focus('Maya', 26); meterTip('<b>Answer right</b>to charge your laser'); window.__chargeDemo?.(); announce('Answer right to charge your laser.'); },
+      () => { mtip?.remove(); mtip = null; window.__chargeDemo?.(false); if (!nt) return next(); const a = m.baseXY('Maya'), b = m.baseXY(nb), rn = m.cr.get(nb) || 30; shade.classList.add('off'); try { window.JUICE?.missile(m, a, b, 520); } catch (e) {} window.SFX?.play('fire');
         focus(nb, 40); shade.classList.remove('off'); nt.classList.add('fhit');
         later(() => { window.SFX?.play('hit'); nt.style.scale = '.55'; band(nt, rn, rn * .55); }, 520);
         say(nb, '<b>Strike</b>to shrink their land', 'hit', .55); announce('Strike to shrink their land.'); },
-      () => { shade.classList.remove('off'); focus('Maya', 40); tip?.remove(); tip = null; crown = document.createElement('i'); crown.className = 'dcrown'; crown.innerHTML = CROWN; m.wrap.appendChild(crown); place();
-        later(() => { if (step === 3 && !done) say('Maya', '<b>Biggest land wins</b>at the end of the game', 'win', 1.5 + 45 / r0); }, 350); announce('Biggest land wins.'); },
-      /* (the "A turn every 3 questions" card is gone: the meter itself teaches it) */
+      () => { focus('Maya', 34); window.SFX?.play('shield'); dome = document.createElement('i'); dome.className = 'fdome'; const p = m.baseXY('Maya'); dome.style.left = p.x + 'px'; dome.style.top = p.y + 'px'; dome.style.setProperty('--r', (r0 + 12) + 'px'); m.wrap.appendChild(dome);
+        say('Maya', '<b>Shield</b>to protect yours<small class="crowd">Crowds get hit most</small>', 'shield'); announce('Shield to protect your land.'); },
+      () => { dome?.classList.add('out'); later(() => { dome?.remove(); dome = null; }, 400); shade.classList.remove('off'); focus('Maya', 40); tip?.remove(); tip = null; me.style.scale = '1.5'; band(me, r0, r0 * 1.5); window.SFX?.play('passed');
+        crown = document.createElement('i'); crown.className = 'dcrown'; crown.innerHTML = CROWN; m.wrap.appendChild(crown); place();
+        later(() => { if (step === 4 && !done) say('Maya', '<b>Biggest land wins</b>at the end of the game', 'win', 1.5 + 45 / r0); }, 350); announce('Biggest land wins.'); },
     ];
-    const HOLD = [2800, 2600, 2800, 2500];
+    const HOLD = [2600, 2800, 2800, 2400, 2600];
     function next() {
       if (done) return; clearTimeout(tmr); step++;
       if (step >= STEPS.length) return finish();
@@ -10086,7 +10101,7 @@ body.st2.teal .mapv .ftip,body.st2.teal .ftue-card{background:rgba(3,26,32,.96)}
     function finish() {
       if (done) return; done = true; clearTimeout(tmr);
       G.removeEventListener('pointerdown', onTap, true); removeEventListener('keydown', onKey, true);
-      tip?.classList.add('out'); card?.classList.add('out'); crown?.remove(); shade.classList.add('off'); bar.remove();
+      tip?.classList.add('out'); card?.classList.add('out'); crown?.remove(); shade.classList.add('off'); bar.remove(); mtip?.remove(); dome?.remove(); window.__chargeDemo?.(false);
       [me, nt].forEach(t => { if (t) t.style.scale = ''; }); nt?.classList.remove('fhit');
       setTimeout(() => { tip?.remove(); card?.remove(); shade.remove(); m.el.classList.add('shrink'); G.classList.remove('wide'); }, 350);
       setTimeout(() => { [me, nt].forEach(t => t?.classList.remove('fdemo')); S.ftue = false; m.el.classList.remove('shrink'); $('#brief').hidden = true; G.classList.remove('briefing', 'ftue'); S.briefing = false; $('#rstrip')?.classList.remove('rs-intro'); renderQuestion(); }, 850);
@@ -10447,7 +10462,7 @@ html body #mypos .mysc.gain b{color:#7dffb0!important}
 html body #mypos .mysc.loss b{color:#ff7a86!important}
 /* the battlefield is calm: ships stand still, small, in the top corner of their land; nothing drifts behind them */
 /* big enough to read at a glance: at least 52px whatever the land's size, full colour with a soft glow, sitting on the land's top-right rim */
-html body.st2 .mapv .base .st2ship{animation:none!important;rotate:-30deg!important;scale:none!important;transform:none!important;width:clamp(52px,calc(var(--td,90px) * .55),74px)!important;
+html body.st2 .mapv .base .st2ship{animation:none!important;rotate:-30deg!important;scale:none!important;width:clamp(52px,calc(var(--td,90px) * .55),74px)!important;
   left:50%!important;top:50%!important;translate:calc(-50% + var(--td,90px) * .3) calc(-50% - var(--td,90px) * .26)!important;
   filter:drop-shadow(0 0 6px rgba(255,120,200,.55)) drop-shadow(0 2px 3px rgba(0,0,20,.6))!important;opacity:1!important}
 html body.st2 .mapv .base.over .st2ship{filter:grayscale(1) brightness(.55)!important}
@@ -10696,7 +10711,8 @@ body.tvon > :not(#tv){visibility:hidden!important}
     ships.appendChild(e); el.set(nm, e); return e;
   }
   const setT = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
-  const rankOf = nm => 1 + names().filter(o => pw(o) > pw(nm)).length;
+  /* one rank per player (ties broken by name), so the board never shows two 3rds */
+  const rankOf = nm => names().slice().sort((x, y) => pw(y) - pw(x) || x.localeCompare(y)).indexOf(nm) + 1;
   function syncMap() {
     const M = window.MAPB; if (!M?.cr) return;
     const w = field.clientWidth, h = field.clientHeight, fcw = w * .88 / M.cols, fch = h * .78 / M.rows, cell = Math.min(M.cw, M.ch), fcell = Math.min(fcw, fch);
@@ -10811,34 +10827,50 @@ body.rm .mapv .base .st2ship{animation:none!important}
   /* how far a strike knocks a land, in squares, by its strength */
   const KNOCK = amt => amt >= 500 ? .9 : amt >= 300 ? .6 : .35;
   function moveBases(M) { M.wrap.querySelectorAll('.base').forEach(b => { const p = M.baseXY(b.dataset.n); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; }); }
+  /* a strike sends the lands it hits sliding away from the blast, like pucks on a table: they glide, slow down,
+     and bounce off the lands they run into (which glide on in turn), then settle (feedback pass 2026-11-13) */
   function knock(M, p, who) {
-    const all = [...M.pos.keys()], idx = nm => all.indexOf(nm), amt = S.hitAmt || P_HIT, cw = M.cw, ch = M.ch;
-    const xy = nm => M.baseXY(nm), set = (nm, x, y) => { const c = M.pos.get(nm), cx = (c % M.cols + .5) * cw, cy = (Math.floor(c / M.cols) + .5) * ch, R = (M.cr?.get(nm) || cw * .3);
-      /* stay on the battlefield */
-      x = Math.max(R * .6, Math.min(M.cols * cw - R * .6, x)); y = Math.max(R * .6, Math.min(M.rows * ch - R * .6, y)); M.jit[idx(nm)] = [(x - cx) / cw, (y - cy) / ch]; };
-    /* 1: the lands in the blast fly away from it */
-    who.forEach(w => { const q = xy(w.nm), dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, k = KNOCK(amt) * (w.blocked ? .5 : 1) * Math.min(cw, ch);
-      set(w.nm, q.x + dx / d * k, q.y + dy / d * k); });
-    /* 2: anything they run into is pushed apart, a few rounds so it settles */
-    const moved = new Set(who.map(w => w.nm)), hits = [];
-    for (let it = 0; it < 6; it++) {
-      let any = false;
-      for (const a of [...moved]) for (const b of all) { if (a === b) continue;
-        const pa = xy(a), pb = xy(b), ra = M.cr?.get(a) || 30, rb = M.cr?.get(b) || 30, dx = pb.x - pa.x, dy = pb.y - pa.y, d = Math.hypot(dx, dy) || 1, gap = ra + rb + 8 - d;
-        if (gap <= 0) continue; any = true;
-        set(b, pb.x + dx / d * gap * .6, pb.y + dy / d * gap * .6); set(a, pa.x - dx / d * gap * .4, pa.y - dy / d * gap * .4);
-        if (!moved.has(b)) { moved.add(b); hits.push({ a, b, x: pa.x + dx / d * ra, y: pa.y + dy / d * ra }); } }
-      if (!any) break;
+    const all = [...M.pos.keys()], idx = nm => all.indexOf(nm), amt = S.hitAmt || P_HIT, cw = M.cw, ch = M.ch, W = M.cols * cw, H = M.rows * ch;
+    const B = all.map(nm => { const q = M.baseXY(nm), r = M.cr?.get(nm) || cw * .3; return { nm, x: q.x, y: q.y, vx: 0, vy: 0, r, m: r * r }; }), byN = new Map(B.map(b => [b.nm, b]));
+    const FR = 2.4; /* friction: a land slides about v / FR before it stops */
+    who.forEach(w => { const b = byN.get(w.nm); if (!b) return; const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1, v = KNOCK(amt) * (w.blocked ? .5 : 1) * Math.min(cw, ch) * FR * 1.15;
+      b.vx = dx / d * v; b.vy = dy / d * v; });
+    const els = new Map(all.map(nm => [nm, [M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`), M.wrap.querySelector(`.terr[data-n="${CSS.escape(nm)}"]`)]]));
+    const write = b => { const c = M.pos.get(b.nm), cx = (c % M.cols + .5) * cw, cy = (Math.floor(c / M.cols) + .5) * ch; M.jit[idx(b.nm)] = [(b.x - cx) / cw, (b.y - cy) / ch];
+      els.get(b.nm).forEach(e => { if (e) { e.style.left = b.x.toFixed(1) + 'px'; e.style.top = b.y.toFixed(1) + 'px'; } }); };
+    const met = new Set();
+    function contact(a, b, x, y, hard) {
+      const k = a.nm < b.nm ? a.nm + '|' + b.nm : b.nm + '|' + a.nm; if (met.has(k)) return; met.add(k);
+      if (!P.rm) { const s = document.createElement('i'); s.className = 'clank'; s.style.left = x + 'px'; s.style.top = y + 'px'; M.wrap.appendChild(s);
+        s.animate([{ transform: 'scale(.4)', opacity: .9 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 480, easing: 'ease-out', fill: 'forwards' }).onfinish = () => s.remove(); }
+      [a.nm, b.nm].forEach(nm => { const t = els.get(nm)[1]; if (t) { t.classList.remove('bumped'); void t.offsetWidth; t.classList.add('bumped'); } });
+      window.__bumpCue?.(Math.min(1, hard));
     }
-    M.wrap.classList.add('bumping'); moveBases(M);
-    clearTimeout(knock.t); knock.t = setTimeout(() => M.wrap.classList.remove('bumping'), 900);
-    /* the collisions: a spark where two lands meet, both flash, a clank */
-    hits.forEach((h, i) => setTimeout(() => {
-      if (!P.rm) { const s = document.createElement('i'); s.className = 'clank'; s.style.left = h.x + 'px'; s.style.top = h.y + 'px'; M.wrap.appendChild(s);
-        s.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }).onfinish = () => s.remove(); }
-      [h.a, h.b].forEach(nm => { const t = M.wrap.querySelector(`.terr[data-n="${CSS.escape(nm)}"]`); if (t) { t.classList.remove('bumped'); void t.offsetWidth; t.classList.add('bumped'); } });
-      window.SFX?.play('blocked', { vol: .35, rate: 1.3 + i * .05 });
-    }, 260 + i * 70));
+    function step(dt) {
+      const f = Math.exp(-FR * dt);
+      B.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= f; b.vy *= f;
+        /* the edge of the battlefield is soft: a land rolls back off it */
+        const x0 = b.r + 14, x1 = W - b.r - 14, y0 = b.r + 40, y1 = H - b.r - 30; /* the same margins as the layout: room for name tags and the HUD */
+        if (b.x < x0) { b.x = x0; b.vx = Math.abs(b.vx) * .45; } if (b.x > x1) { b.x = x1; b.vx = -Math.abs(b.vx) * .45; }
+        if (b.y < y0) { b.y = y0; b.vy = Math.abs(b.vy) * .45; } if (b.y > y1) { b.y = y1; b.vy = -Math.abs(b.vy) * .45; } });
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j];
+        let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); const min = a.r + b.r + 6; if (d >= min) continue; if (d < .01) { dx = 1; dy = 0; d = 1; }
+        const nx = dx / d, ny = dy / d, ov = min - d, ia = 1 / a.m, ib = 1 / b.m;
+        /* separate them, the lighter land moving more */
+        a.x -= nx * ov * ia / (ia + ib); a.y -= ny * ov * ia / (ia + ib); b.x += nx * ov * ib / (ia + ib); b.y += ny * ov * ib / (ia + ib);
+        const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (vn >= 0) continue;
+        /* a springy bounce: most of the speed passes on */
+        const jm = -(1 + .8) * vn / (ia + ib); a.vx -= jm * ia * nx; a.vy -= jm * ia * ny; b.vx += jm * ib * nx; b.vy += jm * ib * ny;
+        if (-vn > 25) contact(a, b, a.x + nx * a.r, a.y + ny * a.r, -vn / 300); }
+    }
+    const moving = () => B.some(b => Math.hypot(b.vx, b.vy) > 6);
+    cancelAnimationFrame(knock.raf);
+    if (P.rm) { for (let t = 0; t < 2.5 && moving(); t += 1 / 60) step(1 / 60); B.forEach(write); return; }
+    let last = performance.now(), t0 = last;
+    const tick = now => { const dt = Math.min(.034, (now - last) / 1000); last = now;
+      step(dt / 2); step(dt / 2); B.forEach(write);
+      if (moving() && now - t0 < 2600) knock.raf = requestAnimationFrame(tick); };
+    knock.raf = requestAnimationFrame(tick);
   }
   const hook = () => { const J = window.JUICE; if (!J?.impact) return setTimeout(hook, 300); if (J.__knock) return; J.__knock = true;
     const _im = J.impact;
@@ -10883,5 +10915,862 @@ html body .game.warp .mapv:not(.mini){filter:none!important;opacity:.72}
     document.querySelectorAll('.spc .flow > *').forEach(e => e.getAnimations().forEach(a => { if (a.playState === 'finished') return; p ? a.pause() : a.play(); })); }, 150);
 })();
 </script>
+<style>
+/* ===================== Premium pass (2026-11-03): the story, cleaner motion, a real finale =====================
+   1. The creatures are gone (they pulled focus while you read).
+   2. The charge: a right answer fires a bolt of energy from your card into the meter; three cells charged = your laser is ready.
+      Each question arrives as a transmission (a bright line scans down the card).
+   3. Ships: your own ship sits on your land; classmates' ships differ a little in tint and angle; lands are spread so they don't pile up.
+   4. The battlefield fades out at its edges instead of ending on a hard rectangle.
+   5. Rank holds still while you answer and changes between questions (with an arrow), and shows "–" before your first answer.
+   6. A turn opens cleanly: stars, then the radar finds every ship, then they appear. No zoomed map flashing first.
+   7. Strike: one rounded target zone instead of a grid of squares, smaller damage tags, and a result line after the blast.
+   8. The finale: your place, your ship, what you did, the top 3, Play again. ===== */
+
+/* 1 */
+.critters,.critfly,.critword,.critbub,.critspark{display:none!important}
+
+/* 2. the energy bolt */
+.ebolt{position:absolute;left:0;top:0;z-index:60;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0 28%,#ffe58a 42%,rgba(255,176,46,.55) 58%,rgba(255,150,30,0) 72%);filter:drop-shadow(0 0 10px rgba(255,190,60,.9))}
+.espark{position:absolute;left:0;top:0;z-index:59;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;pointer-events:none;background:#ffe9a8;box-shadow:0 0 6px #ffc24a}
+.efizz{position:absolute;left:0;top:0;z-index:59;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;pointer-events:none;background:rgba(170,180,220,.7)}
+html body #st2hud .fill i.on.pend{filter:brightness(.22) saturate(.2)!important;box-shadow:none!important}
+html body #st2hud .fill i.ignite{animation:cellIgnite .7s cubic-bezier(.2,.8,.3,1)!important}
+@keyframes cellIgnite{0%{filter:brightness(2.6) saturate(.6);transform:scaleY(1.35)}35%{filter:brightness(1.6)}100%{filter:none;transform:none}}
+#st2hud .bar{overflow:hidden}
+#st2hud .shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);translate:-120% 0}
+#st2hud.charged .shine{animation:barShine .8s cubic-bezier(.3,.6,.3,1)}
+@keyframes barShine{to{translate:120% 0}}
+#st2hud.charged .bd{animation:bdCharged .9s ease-out}
+@keyframes bdCharged{0%{box-shadow:0 0 0 0 rgba(255,200,70,.9)}100%{box-shadow:0 0 0 22px rgba(255,200,70,0)}}
+/* the intro's meter demo and the tip that points at the meter */
+#st2hud .fill i.demo{filter:none!important}
+.ftip.mtip{position:absolute;left:30px;top:88px;z-index:70;padding:12px 22px 13px;border-radius:14px;white-space:nowrap;pointer-events:none;color:#fff;font:600 18px/1.25 'Exo 2',sans-serif;text-align:left;
+  background:rgba(14,11,50,.95);box-shadow:inset 0 0 0 2px rgba(127,233,255,.7),0 0 24px rgba(80,200,255,.35),0 10px 30px rgba(0,0,0,.5);animation:mtipIn .35s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes mtipIn{from{opacity:0;translate:0 8px}}
+.ftip.mtip b{display:block;font-size:26px;font-weight:800;color:#7fe9ff}
+.ftip.mtip::before{content:"";position:absolute;left:52px;top:-8px;width:14px;height:14px;rotate:45deg;background:rgba(14,11,50,.95);box-shadow:-2px -2px 0 0 rgba(127,233,255,.7)}
+.mapv .fdome{position:absolute;z-index:6;width:calc(var(--r) * 2);height:calc(var(--r) * 2);translate:-50% -50%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),rgba(120,190,255,.12) 45%,rgba(80,150,255,.22) 100%);
+  box-shadow:inset 0 0 0 2px rgba(160,215,255,.9),inset 0 0 24px rgba(120,190,255,.6),0 0 26px rgba(90,160,255,.55);animation:fdomeIn .5s cubic-bezier(.2,.9,.3,1.3) both}
+.mapv .fdome.out{animation:fdomeOut .35s ease-in forwards}
+@keyframes fdomeIn{from{scale:.3;opacity:0}}
+@keyframes fdomeOut{to{scale:1.15;opacity:0}}
+/* the transmission: a bright line scans down each new question */
+.q-card .rxl{position:absolute;left:0;right:0;top:0;height:2px;z-index:3;pointer-events:none;border-radius:2px;
+  background:linear-gradient(90deg,transparent,rgba(140,220,255,.95) 20%,#fff 50%,rgba(140,220,255,.95) 80%,transparent);box-shadow:0 0 14px rgba(120,200,255,.8);animation:rxScan .5s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes rxScan{from{top:0;opacity:1}85%{opacity:1}to{top:100%;opacity:0}}
+
+/* 3. ships: yours on your land, classmates varied a little */
+html body.st2 .mapv .wrap .base.me .st2ship{filter:drop-shadow(0 0 10px rgba(45,212,191,.7)) drop-shadow(0 3px 6px rgba(0,0,20,.5))!important;rotate:-14deg!important}
+html body.st2 .mapv .wrap .base:not(.me) .st2ship{rotate:var(--rot,-20deg)!important}
+html body.st2 .mapv .wrap .base:not(.me):not(.hit):not(.pick):not(.over) .st2ship{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 7px rgba(255,79,163,.45)) drop-shadow(0 3px 6px rgba(0,0,20,.5))!important}
+/* your land used to show only your tag; now your ship flies there too */
+html body.st2 .mapv.m-circle .wrap .base.me > .st2ship{display:block!important}
+/* and your tag sits under your ship, like everyone's */
+html body.st2 .mapv.m-circle .wrap .base.me .qbadge{top:100%!important;translate:-50% 0!important}
+/* the idle radar sweep on the battlefield: a quiet hint, not a slab of light */
+html body .game.wide .mapv:not(.mini) .idle-sweep{opacity:.4!important}
+/* the radar sweep leaves while your shield closes, so the dome is the only thing moving */
+.mapv.shfocus .idle-sweep{opacity:0!important}
+
+/* 4. soft edges on the battlefield */
+html body .game.wide .mapv:not(.mini){-webkit-mask-image:linear-gradient(90deg,transparent,#000 3.5%,#000 96.5%,transparent),linear-gradient(transparent,#000 4%,#000 95%,transparent);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 3.5%,#000 96.5%,transparent),linear-gradient(transparent,#000 4%,#000 95%,transparent);mask-composite:intersect}
+
+/* the intro's dots and Skip sit at the top, clear of the bottom row of ships */
+html body .ftue-bar{top:24px!important;bottom:auto!important}
+
+/* 5. rank */
+#mypos > b:not(.rk2){display:none!important}
+.game[data-phase=end] #mypos{visibility:hidden!important}
+#mypos .rk2{position:relative;display:inline-block;min-width:.7em;text-align:center}
+#mypos .rk2.up{animation:rkUp .9s ease-out}
+#mypos .rk2.down{animation:rkDown .9s ease-out}
+@keyframes rkUp{0%{color:#7dffb5;transform:translateY(6px) scale(1.25)}60%{color:#7dffb5}100%{transform:none}}
+@keyframes rkDown{0%{color:#ff8a8a;transform:translateY(-6px) scale(1.2)}60%{color:#ff8a8a}100%{transform:none}}
+#mypos .rkar{position:absolute;left:100%;top:50%;margin:-8px 0 0 3px;font-size:10px;line-height:16px;opacity:0;pointer-events:none}
+#mypos .rkar.up{color:#7dffb5;animation:rkAr 1.4s ease-out}
+#mypos .rkar.down{color:#ff8a8a;animation:rkAr 1.4s ease-out}
+@keyframes rkAr{10%,70%{opacity:1}100%{opacity:0}}
+
+/* 6. a turn opens cleanly: no zoomed map before the scan, and the question leaves with the cockpit */
+html body.st2 .mapv.zoomout{animation:none!important}
+html body .game.warp .mapv .wrap > .terr,html body .game.warp .mapv .wrap > .base,
+html body .game.scanning:not(.ftue) .mapv:not(.sc) .wrap > .terr,html body .game.scanning:not(.ftue) .mapv:not(.sc) .wrap > .base{opacity:0!important}
+html body .game.warp .qa,html body .game.scanning .qa{opacity:0!important;transition:opacity .25s ease!important}
+.mapv .sclabel{letter-spacing:.3em!important;opacity:.7}
+
+/* 7. strike: one target zone */
+html body.st2 .mapv .wrap .cells .cell.l1.l1.l1,html body.st2 .mapv .wrap .cells .cell.l2.l2.l2,html body.st2 .mapv .wrap .cells .cell.l3.l3.l3{background:transparent!important;box-shadow:none!important}
+.mapv .zring{position:absolute;z-index:2;pointer-events:none;border-radius:22px;opacity:0;transition:left .12s ease-out,top .12s ease-out,width .12s,height .12s,opacity .2s;
+  background:radial-gradient(ellipse at center,rgba(255,79,163,.16),rgba(255,79,163,.05) 70%);box-shadow:inset 0 0 0 2px rgba(255,130,200,.9),0 0 22px rgba(255,79,163,.45),inset 0 0 30px rgba(255,79,163,.2)}
+.mapv .zring.on{opacity:1}
+.mapv .zring::before{content:"";position:absolute;inset:-7px;border-radius:28px;border:1.5px dashed rgba(255,160,215,.55);animation:zrSpin 6s linear infinite}
+@keyframes zrSpin{to{transform:rotate(360deg)}}
+body.rm .mapv .zring::before{animation:none}
+.mapv .pred{font:800 12px/1 'Exo 2',sans-serif!important;padding:4px 8px!important;border-radius:999px!important;translate:-50% -6px!important;z-index:8!important}
+/* the result of your strike */
+.sresult{position:absolute;left:50%;top:86px;z-index:62;translate:-50% 0;display:flex;align-items:center;gap:12px;padding:9px 18px 9px 10px;border-radius:999px;pointer-events:none;white-space:nowrap;
+  background:rgba(13,15,58,.94);box-shadow:inset 0 0 0 2px rgba(255,120,190,.75),0 10px 30px rgba(0,0,0,.5);font:700 16px/1 'Exo 2',sans-serif;color:#fff;animation:srIn .45s cubic-bezier(.2,.9,.3,1.3) both}
+.sresult.out{animation:srOut .35s ease-in forwards}
+.sresult .avs{display:flex}
+.sresult .avs > span{width:30px;height:30px;margin-right:-8px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px #0d0f3a;background:var(--ban,#9b6bff)}
+.sresult .avs img{width:100%;height:100%;display:block}
+.sresult b{font-weight:900;color:#ff8ac0;margin-left:8px}
+.sresult .blk{color:#9fd0ff;font-weight:700}
+.sresult.miss{box-shadow:inset 0 0 0 2px rgba(160,170,220,.5),0 10px 30px rgba(0,0,0,.5)}
+@keyframes srIn{from{opacity:0;translate:-50% -14px;scale:.9}}
+@keyframes srOut{to{opacity:0;translate:-50% -10px}}
+
+/* 8. the finale */
+html body .story.story{background:radial-gradient(ellipse at 50% 40%,rgba(30,22,90,.82),rgba(4,6,26,.94) 70%)!important;top:0!important;padding:16px!important}
+html body .game[data-phase=end] .story.story{display:flex;align-items:center;justify-content:center}
+.fin{position:relative;display:grid;grid-template-columns:auto 1fr;gap:10px 44px;align-items:center;width:min(900px,92%);padding:30px 40px 28px;border-radius:24px;color:#fff;font-family:'Exo 2',sans-serif;
+  background:linear-gradient(160deg,rgba(32,38,120,.92),rgba(14,15,58,.96));box-shadow:inset 0 0 0 2px rgba(110,140,255,.45),0 30px 80px rgba(0,0,0,.6)}
+.fin > *{animation:finIn .55s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--i,0) * 120ms + 150ms)}
+@keyframes finIn{from{opacity:0;translate:0 14px}}
+.fin .me{grid-row:1 / span 2;position:relative;width:200px;height:200px;display:grid;place-items:center}
+.fin .me .ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(45,212,191,.16),rgba(45,212,191,.04) 70%);box-shadow:inset 0 0 0 3px #2dd4bf,0 0 40px rgba(45,212,191,.35)}
+.fin.first .me .ring{box-shadow:inset 0 0 0 3px #ffcf3a,0 0 46px rgba(255,207,58,.45);background:radial-gradient(circle,rgba(255,207,58,.16),rgba(255,207,58,.03) 70%)}
+.fin .me img.ship{position:relative;width:132px;rotate:-14deg;filter:drop-shadow(0 0 14px rgba(45,212,191,.6));animation:finFloat 3s ease-in-out infinite alternate}
+@keyframes finFloat{to{translate:0 -6px;rotate:-10deg}}
+.fin .me .crown{position:absolute;top:-34px;left:50%;width:62px;translate:-50% 0;filter:drop-shadow(0 4px 10px rgba(255,190,40,.6))}
+.fin .me .crown svg{width:100%;display:block}
+.fin .hd .k{font:800 13px/1 'Exo 2',sans-serif;letter-spacing:.24em;color:#9fb4ff}
+.fin .hd h2{margin:6px 0 2px;font:900 76px/1 'Exo 2',sans-serif;letter-spacing:-.02em;color:#fff}
+.fin.first .hd h2{color:#ffcf3a;text-shadow:0 0 30px rgba(255,207,58,.35)}
+.fin .hd h2 small{font-size:26px;font-weight:700;color:#c9d2ff;margin-left:8px;letter-spacing:0}
+.fin .hd .pts{display:flex;align-items:center;gap:10px;font:800 20px/1 'Exo 2',sans-serif;color:#ffcf3a}
+.fin .hd .ttl{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);font:700 14px/1 'Exo 2',sans-serif;color:#e6ebff}
+.fin .stats{display:flex;gap:12px;margin:0;padding:0;list-style:none}
+.fin .stats li{flex:1;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(140,160,255,.22)}
+.fin .stats b{display:block;font:900 26px/1 'Exo 2',sans-serif;color:#fff}
+.fin .stats span{display:block;margin-top:6px;font:600 13px/1.2 'Exo 2',sans-serif;color:#aab6ea}
+.fin .stats .neg b{color:#ff8a8a}.fin .stats .pos b{color:#7dffb5}
+.fin .pod{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:16px;border-top:1px solid rgba(140,160,255,.2)}
+.fin .pod .lb{font:800 12px/1 'Exo 2',sans-serif;letter-spacing:.2em;color:#8f9bd6;margin-right:6px}
+.fin .pod .pp{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:rgba(255,255,255,.06);font:700 15px/1 'Exo 2',sans-serif}
+.fin .pod .pp.you{box-shadow:inset 0 0 0 2px #2dd4bf}
+.fin .pod .pp i{font-style:normal;font-weight:900;color:#ffcf3a;width:16px;text-align:center}
+.fin .pod .pp > span:first-of-type{width:28px;height:28px;border-radius:50%;overflow:hidden;background:var(--ban,#9b6bff)}
+.fin .pod .pp img{width:100%;height:100%;display:block}
+.fin .pod .pp em{font-style:normal;color:#c9d2ff;font-weight:600}
+.fin .acts{margin-left:auto}
+.fin .acts .gbtn{min-width:180px}
+@media (prefers-reduced-motion: reduce){.fin > *,.fin .me img.ship{animation:none!important}}
+</style>
+<script>
+(() => {
+  const MB = () => window.MAPB;
+  const gk = () => { const g = G.getBoundingClientRect(); return { g, k: g.width / G.offsetWidth || 1 }; };
+  const toG = r => { const { g, k } = gk(); return { x: (r.left - g.left + r.width / 2) / k, y: (r.top - g.top + r.height / 2) / k }; };
+  const cells = () => [...document.querySelectorAll('#st2hud .fill i')];
+
+  /* ---------- 2. the charge ---------- */
+  function bolt(from, cell, n) {
+    const to = toG(cell.getBoundingClientRect());
+    cell.classList.add('pend');
+    const done = () => { cell.classList.remove('pend', 'ignite'); void cell.offsetWidth; cell.classList.add('ignite'); setTimeout(() => cell.classList.remove('ignite'), 750); ignite(n);
+      if (S.bars >= ROUND) { const h = document.getElementById('st2hud'); if (h) { if (!h.querySelector('.shine')) h.querySelector('.bar')?.insertAdjacentHTML('beforeend', '<i class="shine"></i>'); h.classList.remove('charged'); void h.offsetWidth; h.classList.add('charged'); setTimeout(() => h.classList.remove('charged'), 1000); } } };
+    if (P.rm) return done();
+    const b = document.createElement('i'); b.className = 'ebolt'; G.appendChild(b);
+    const mid = { x: (from.x + to.x) / 2 - 60, y: Math.min(from.y, to.y) - 40 + (from.y - to.y) * .25 };
+    const path = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12, u = 1 - t; path.push({ x: u * u * from.x + 2 * u * t * mid.x + t * t * to.x, y: u * u * from.y + 2 * u * t * mid.y + t * t * to.y }); }
+    b.animate(path.map((p, i) => ({ transform: `translate(${p.x}px,${p.y}px) scale(${i === 0 ? .4 : i === 12 ? .7 : 1})`, opacity: i === 12 ? .9 : 1 })), { duration: 560, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).onfinish = () => { b.remove(); done(); };
+    /* a short tail of sparks behind it */
+    for (let j = 1; j <= 6; j++) setTimeout(() => { const p = path[Math.min(12, j * 2)], s = document.createElement('i'); s.className = 'espark'; G.appendChild(s);
+      s.animate([{ transform: `translate(${p.x}px,${p.y}px) scale(1)`, opacity: .9 }, { transform: `translate(${p.x + (Math.random() - .5) * 16}px,${p.y + 10}px) scale(.2)`, opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }).onfinish = () => s.remove(); }, j * 70);
+    /* a small burst on the card it left */
+    for (let j = 0; j < 8; j++) { const s = document.createElement('i'); s.className = 'espark'; G.appendChild(s); const a = j / 8 * Math.PI * 2, d = 26 + Math.random() * 18;
+      s.animate([{ transform: `translate(${from.x}px,${from.y}px)`, opacity: 1 }, { transform: `translate(${from.x + Math.cos(a) * d}px,${from.y + Math.sin(a) * d}px) scale(.3)`, opacity: 0 }], { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).onfinish = () => s.remove(); }
+  }
+  function fizz(from) {
+    if (P.rm) return;
+    for (let j = 0; j < 5; j++) { const s = document.createElement('i'); s.className = 'efizz'; G.appendChild(s);
+      s.animate([{ transform: `translate(${from.x + (j - 2) * 10}px,${from.y}px)`, opacity: .8 }, { transform: `translate(${from.x + (j - 2) * 14}px,${from.y + 24}px) scale(.3)`, opacity: 0 }], { duration: 520, delay: j * 30, easing: 'ease-in', fill: 'forwards' }).onfinish = () => s.remove(); }
+  }
+  const _answer = window.answer;
+  window.answer = function (...a) {
+    const live = S.phase === 'question' && !S.answered && !S.briefing, before = S.bars;
+    const r = _answer.apply(this, a);
+    if (live && S.answered) {
+      const btn = document.querySelector('#answers .ans.right') || document.querySelector('#answers select, #answers') || document.querySelector('.q-card');
+      const from = toG(btn.getBoundingClientRect());
+      const ok = S.bars > before, c = cells()[S.bars - 1];
+      if (ok && c) bolt(from, c, S.bars); else if (!ok) fizz(from);
+    }
+    return r;
+  };
+  /* the intro: the meter lights cell by cell */
+  let demoT = [];
+  window.__chargeDemo = (on = true) => { demoT.forEach(clearTimeout); demoT = []; const cs = cells();
+    if (!on) { cs.forEach(c => c.classList.remove('demo', 'on', 'ignite')); return; }
+    cs.forEach((c, i) => demoT.push(setTimeout(() => { c.classList.add('demo', 'on', 'ignite'); ignite(i + 1); }, 450 + i * 520))); };
+  /* the intro's meter cells stay lit while it plays (the meter's own update would clear them) */
+  setInterval(() => { if (!S?.ftue) return; document.querySelectorAll('#st2hud .fill i.demo').forEach(c => c.classList.add('on')); }, 100);
+
+  /* each new question comes in as a transmission */
+  let lastQ = -1;
+  setInterval(() => { if (!S || S.phase !== 'question' || S.briefing || S.q === lastQ) return; lastQ = S.q; const c = document.querySelector('.q-card'); if (!c || P.rm) return;
+    const l = document.createElement('i'); l.className = 'rxl'; c.appendChild(l); setTimeout(() => l.remove(), 600); }, 80);
+
+  /* ---------- sound: bright when you're right, neutral when you're not ---------- */
+  let ac = null, bus = null;
+  const boot = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.gain.value = .9; const c = ac.createDynamicsCompressor(); c.threshold.value = -14; bus.connect(c); c.connect(ac.destination); };
+  addEventListener('pointerdown', boot, true); addEventListener('keydown', boot, true);
+  function tn(f, { t = 0, d = .3, v = .12, type = 'sine', a = .006, to } = {}) {
+    if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d * .6);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + d + .05);
+  }
+  /* right: a quick rising major chime that climbs with the meter (cell 1, 2, 3) */
+  /* right: a major arpeggio running up, four notes, the last one held — the sound every game uses for "correct".
+     It starts a tone higher for each cell of the meter, so three right answers climb */
+  const UP = [[1046.5, 1318.5, 1568, 2093], [1174.7, 1480, 1760, 2349.3], [1318.5, 1661.2, 1975.5, 2637]];
+  function right() {
+    const ch = UP[Math.min(2, Math.max(0, S.bars - 1))];
+    ch.forEach((f, i) => { tn(f, { t: i * .062, d: i === 3 ? .75 : .34, v: i === 3 ? .13 : .115, type: 'triangle', a: .004 });
+      tn(f * 2, { t: i * .062, d: .18, v: .022, type: 'sine', a: .002 }); });
+    /* a little body under it, so it is not all treble */
+    tn(ch[0] / 2, { t: 0, d: .5, v: .05, type: 'sine', a: .005 });
+  }
+  /* not right: one soft, short tone. No falling pitch, no buzz */
+  function wrong() { tn(311.1, { d: .22, v: .07, type: 'sine' }); tn(233.1, { t: .07, d: .26, v: .05, type: 'sine' }); }
+  /* the energy landing in a cell: a soft whoomp that rises */
+  /* the energy landing in a cell: a soft high sparkle (no low "whoomp", which read as a miss); a full meter adds a bright run up */
+  function ignite(n) { [2093, 2637, 3136].forEach((f, i) => tn(f, { t: i * .035, d: .18, v: .025, type: 'sine', a: .002 }));
+    if (n >= ROUND) [1046.5, 1318.5, 1568, 2093].forEach((f, i) => tn(f, { t: .1 + i * .07, d: .55, v: .06, type: 'triangle' })); }
+  /* the answer sound (the sound layer calls this instead of its sample when it's set) */
+  window.__answerCue = k => { (window.__sfx = window.__sfx || []).push(k + '*'); boot(); k === 'right' ? right() : wrong(); return null; };
+
+  /* ---------- 3. ships ---------- */
+  const HUES = [0, -28, 24, -50, 40, -12];
+  setInterval(() => { const M = MB(); if (!M?.wrap) return;
+    const me = M.wrap.querySelector('.base.me'); if (me && !me.querySelector('.st2ship')) { const im = document.createElement('img'); im.className = 'st2ship'; im.alt = ''; im.src = 'assets/spacetime/ship-hero.png'; me.prepend(im); }
+    /* your ship grows with your land, like everyone's */
+    if (me && M.cr?.get('Maya')) { const td = Math.round(M.cr.get('Maya') * 2) + 'px'; if (me.style.getPropertyValue('--td') !== td) me.style.setProperty('--td', td); }
+    M.wrap.querySelectorAll('.base:not(.me)').forEach(b => { if (b.dataset.var) return; const i = Math.max(0, NAMES.indexOf(b.dataset.n)); b.dataset.var = 1;
+      b.style.setProperty('--hue', HUES[i % HUES.length] + 'deg'); b.style.setProperty('--rot', (-34 + ((i * 37) % 30)) + 'deg'); });
+  }, 400);
+  /* spread the lands so none sit on top of each other; runs as a turn opens (while the map is still hidden) */
+  function relaxAll(M) {
+    const all = [...M.pos.keys()], cw = M.cw, ch = M.ch, W = M.cols * cw, H = M.rows * ch, idx = nm => all.indexOf(nm);
+    const P0 = new Map(all.map(nm => [nm, { ...M.baseXY(nm) }])), R = nm => (M.cr?.get(nm) || cw * .3);
+    const clamp = (nm, p) => { const r = R(nm); p.x = Math.max(r + 14, Math.min(W - r - 14, p.x)); p.y = Math.max(r + 40, Math.min(H - r - 30, p.y)); };  /* room for the name tag under each land */
+    all.forEach(nm => clamp(nm, P0.get(nm)));
+    for (let it = 0; it < 40; it++) { let any = false;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], pa = P0.get(a), pb = P0.get(b);
+        let dx = pb.x - pa.x, dy = pb.y - pa.y, d = Math.hypot(dx, dy); if (d < .01) { dx = 1; dy = 0; d = 1; } const gap = R(a) + R(b) + 10 + (Math.abs(dy) > Math.abs(dx) ? 20 : 0) - d; if (gap <= 0) continue; any = true;  /* a land above another needs room for its name tag */
+        pa.x -= dx / d * gap / 2; pa.y -= dy / d * gap / 2; pb.x += dx / d * gap / 2; pb.y += dy / d * gap / 2; clamp(a, pa); clamp(b, pb); }
+      if (!any) break; }
+    all.forEach(nm => { const c = M.pos.get(nm), cx = (c % M.cols + .5) * cw, cy = (Math.floor(c / M.cols) + .5) * ch, p = P0.get(nm); M.jit[idx(nm)] = [(p.x - cx) / cw, (p.y - cy) / ch]; });
+    M.wrap.querySelectorAll('.base').forEach(b => { const p = M.baseXY(b.dataset.n); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; });
+    M.wrap.querySelectorAll('.terr').forEach(t => { const p = M.baseXY(t.dataset.n); t.style.left = p.x + 'px'; t.style.top = p.y + 'px'; });
+  }
+  window.__relax = () => relaxAll(MB());
+  let wasWide = false;
+  setInterval(() => { const M = MB(); const w = G.classList.contains('wide'); if (w && !wasWide && M?.pos && M.jit) { try { relaxAll(M); } catch (e) {} } wasWide = w;
+    /* the teacher's Shuffle rebuilds the map: spread the new layout too */
+    if (M?.rebuild && !M.rebuild.__relax) { const rb = M.rebuild; M.rebuild = function () { const r = rb.apply(this, arguments); setTimeout(() => { try { relaxAll(M); } catch (e) {} }, 0); return r; }; M.rebuild.__relax = true; } }, 50);
+
+  /* ---------- 5. rank: holds while you answer ---------- */
+  let shown = null, key = '';
+  const rankNow = () => 1 + S.mates.filter(m => m.power > S.power).length;
+  setInterval(() => { const p = document.getElementById('mypos'); if (!p || !S) return;
+    /* the game rebuilds this badge now and then: put the held number straight back */
+    let b = p.querySelector('.rk2'); if (!b) { b = document.createElement('b'); b.className = 'rk2'; b.textContent = shown ?? '–'; const rl = p.querySelector(':scope > .rl'); (rl || p.firstChild).after(b); b.insertAdjacentHTML('afterend', '<i class="rkar"></i>'); }
+    const started = S.q > 0 || S.answered || S.log.length;
+    const k = S.q + '|' + S.phase + '|' + S.log.filter(e => e.t === 'strike' && (e.vic === 'Maya' || e.att === 'Maya')).length + '|' + (S.phase === 'end' || S.phase === 'end-map');
+    if (!started) { if (b.textContent !== '–') b.textContent = '–'; shown = null; key = k; return; }
+    if (k === key && shown !== null) return; key = k;
+    const r = rankNow(); if (r === shown) return;
+    const ar = p.querySelector('.rkar'), dir = shown === null ? '' : r < shown ? 'up' : 'down';
+    shown = r; b.textContent = r;
+    if (dir && !P.rm) { b.classList.remove('up', 'down'); ar.className = 'rkar'; void b.offsetWidth; b.classList.add(dir); ar.classList.add(dir); ar.textContent = dir === 'up' ? '▲' : '▼'; }
+  }, 150);
+
+  /* ---------- 7. strike: the target zone, and what your strike did ---------- */
+  let zr = null;
+  setInterval(() => { const M = MB(); if (!M?.wrap) return;
+    if (!zr || !zr.isConnected) { zr = document.createElement('i'); zr.className = 'zring'; M.wrap.appendChild(zr); }
+    const lit = M.el.classList.contains('aiming') ? [...M.wrap.querySelectorAll('.cells .cell.l1,.cells .cell.l2,.cells .cell.l3')] : [];
+    if (!lit.length) { zr.classList.remove('on'); return; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    lit.forEach(c => { const x = c.offsetLeft, y = c.offsetTop; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + c.offsetWidth); y1 = Math.max(y1, y + c.offsetHeight); });
+    const pad = 6; zr.style.left = (x0 + pad) + 'px'; zr.style.top = (y0 + pad) + 'px'; zr.style.width = (x1 - x0 - pad * 2) + 'px'; zr.style.height = (y1 - y0 - pad * 2) + 'px'; zr.classList.add('on');
+  }, 50);
+  let seen = 0, batch = [], bt = 0;
+  setInterval(() => { if (!S?.log) return; if (S.log.length < seen) seen = 0;
+    const fresh = S.log.slice(seen).filter(e => e.t === 'strike' && e.att === 'Maya' && e.variant === 'bomb'); seen = S.log.length;
+    if (!fresh.length) return; batch.push(...fresh); clearTimeout(bt); bt = setTimeout(show, 450);
+  }, 100);
+  function show() {
+    const evs = batch.splice(0); if (!evs.length || S.phase === 'end' || S.phase === 'end-map') return;
+    /* a strike that reached anyone gets the full celebration (feedback pass); this line is only for an empty one */
+    if (evs.some(e => e.t === 'strike')) return;
+    const hit = evs.filter(e => e.outcome === 'struckTarget'), blk = evs.filter(e => e.outcome !== 'struckTarget'), lost = hit.reduce((s, e) => s + Object.values(e.d || {}).reduce((a, v) => a + v, 0), 0);
+    const el = document.createElement('div'); el.className = 'sresult' + (hit.length ? '' : ' miss');
+    const avs = hit.slice(0, 4).map(e => avHTML(e.vic, '')).join('');
+    el.innerHTML = hit.length ? `<span class="avs">${avs}</span><span>Hit ${hit.length}</span><b>${fmtP(lost)}</b>${blk.length ? `<span class="blk">· ${blk.length} shielded</span>` : ''}`
+      : `<span>${blk.length ? `${blk.length} shielded` : 'No one in range'}</span>`;
+    G.appendChild(el); announce?.(hit.length ? `You hit ${hit.length}, ${fmtP(lost)}.` : 'No hits.');
+    setTimeout(() => el.classList.add('out'), 2300); setTimeout(() => el.remove(), 2700);
+  }
+  /* an empty strike (nobody in the zone) still says so */
+  const hookFire = () => { const J = window.JUICE; if (!J?.impact) return setTimeout(hookFire, 300); if (J.__res) return; J.__res = true;
+    const _im = J.impact; J.impact = (M, t, b, p) => { const r = _im(M, t, b, p); if (b && Array.isArray(b.who) && !b.who.length && A?.mode === 'map') setTimeout(() => { batch.push({ outcome: 'none' }); show(); }, 500); return r; }; };
+  hookFire();
+
+  /* ---------- 8. the finale ---------- */
+  const _story = window.renderStory;
+  window.renderStory = function () {
+    _story.apply(this, arguments);
+    const f = flightLog(), place = 1 + S.mates.filter(m => m.power > S.power).length, n = S.mates.length + 1;
+    const top = ['Maya', ...S.mates.map(m => m.name)].sort((a, b) => pw(b) - pw(a) || a.localeCompare(b)).slice(0, 3);
+    const hits = S.log.filter(e => e.t === 'strike' && e.att === 'Maya' && e.outcome === 'struckTarget'), who = new Set(hits.map(e => e.vic)).size;
+    const stats = [
+      { n: f.landed, l: f.landed === 1 ? 'Strike landed' : 'Strikes landed' },
+      { n: who, l: who === 1 ? 'Player hit' : 'Players hit' },
+      { n: f.saved, l: f.saved === 1 ? 'Shield save' : 'Shield saves' },
+      f.swing ? { n: fmtD(f.swing), l: 'Biggest swing', c: f.swing < 0 ? 'neg' : 'pos' } : null,
+    ].filter(Boolean);
+    const crown = place === 1 ? `<span class="crown">${document.querySelector('.dcrown svg')?.outerHTML || '<svg viewBox="0 0 48 34"><path d="M3 30 L6 8 L16 18 L24 3 L32 18 L42 8 L45 30 Z" fill="#ffd65a" stroke="#8a4a00" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="3" r="3" fill="#fff3c4"/></svg>'}</span>` : '';
+    $('#story').innerHTML = `<div class="fin${place === 1 ? ' first' : ''}" role="group" aria-label="Game over">
+      <div class="me" style="--i:0"><i class="ring"></i><img class="ship" src="assets/spacetime/ship-hero.png" alt="">${crown}</div>
+      <div class="hd" style="--i:1"><p class="k">${place === 1 ? 'BIGGEST LAND IN SPACE' : 'MISSION COMPLETE'}</p><h2 id="st-title" tabindex="-1">${rsOrd(place)}<small>of ${n}</small></h2>
+        <p class="pts">${fmtP(S.power)} points<span class="ttl">★ ${f.title}</span></p></div>
+      <ul class="stats" style="--i:2">${stats.map(s => `<li class="${s.c || ''}"><b>${s.n}</b><span>${s.l}</span></li>`).join('')}</ul>
+      <div class="pod" style="--i:3"><span class="lb">TOP 3</span>${top.map((nm, i) => `<span class="pp${nm === 'Maya' ? ' you' : ''}"><i>${i + 1}</i>${avHTML(nm, '')}${nm === 'Maya' ? 'You' : nm}<em>${fmtP(pw(nm))}</em></span>`).join('')}
+        <span class="acts"><button class="gbtn red" type="button" id="st-again">Play again</button></span></div>
+    </div>`;
+    $('#st-again').addEventListener('click', resetGame);
+    setTimeout(() => $('#st-title')?.focus({ preventScroll: true }), 400);
+  };
+})();
+</script>
+
+<style>
+/* ===== Feedback pass (2026-11-13): the world before the intro, why each set of questions starts,
+   a strike that steals and is worth seeing, the meter's value and countdown, a radar centred on you ===== */
+
+/* ---------- the opening: your class is a fleet ---------- */
+.prolog{position:absolute;inset:0;z-index:90;overflow:hidden;cursor:pointer;font-family:'Exo 2',sans-serif;color:#fff;
+  background:radial-gradient(ellipse 70% 60% at 50% 46%,#1b1f6e 0%,#0b0c33 55%,#05061a 100%);transition:opacity .6s ease}
+.prolog.out{opacity:0;pointer-events:none;transition-duration:.45s}
+.prolog .pl-stars,.prolog .pl-stars2{position:absolute;inset:-20%;pointer-events:none;
+  background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#cfe8ff,transparent),radial-gradient(1.2px 1.2px at 200px 150px,#fff,transparent),radial-gradient(1px 1px at 60px 190px,#bfe0ff,transparent);
+  background-size:240px 220px;opacity:.7;animation:plStars 9s linear infinite}
+.prolog .pl-stars2{background-size:380px 300px;opacity:.45;animation-duration:15s}
+@keyframes plStars{to{transform:translateX(-240px)}}
+.prolog .pl-k{position:absolute;left:50%;top:9%;translate:-50% 0;margin:0;font-size:13px;font-weight:700;letter-spacing:.32em;color:#7fe9ff;opacity:0;animation:plFade .6s ease .2s forwards}
+.prolog .pl-skip{position:absolute;right:24px;top:20px;z-index:3;border:0;border-radius:999px;padding:7px 14px;font:700 13px 'Exo 2',sans-serif;color:#cfe3ff;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(127,233,255,.35);cursor:pointer}
+.prolog .pl-skip:hover{background:rgba(255,255,255,.16)}
+.prolog .pl-fleet{position:absolute;inset:0}
+.prolog .pl-s{position:absolute;width:0;height:0}
+.prolog .pl-s .land{position:absolute;left:0;top:0;width:var(--d);height:var(--d);translate:-50% -50%;border-radius:50%;scale:0;
+  background:radial-gradient(circle,rgba(63,233,255,.16),rgba(63,233,255,.05) 70%);box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.45);transition:scale .9s cubic-bezier(.2,.9,.3,1.2),box-shadow .6s}
+.prolog.b2 .pl-s .land{scale:1}
+.prolog .pl-s .sh{position:absolute;left:0;top:0;width:var(--w);translate:-50% -50%;rotate:var(--r);filter:hue-rotate(var(--h)) drop-shadow(0 0 8px rgba(120,160,255,.55));animation:plBob 3.2s ease-in-out var(--bd) infinite alternate}
+@keyframes plBob{to{translate:-50% -56%}}
+.prolog .pl-s.me .sh{filter:drop-shadow(0 0 10px rgba(63,233,255,.95))}
+.prolog .pl-s.me .land{box-shadow:inset 0 0 0 2.5px #7fe9ff,0 0 24px rgba(63,233,255,.35)}
+.prolog.b3 .pl-s.me .land{scale:1.75;box-shadow:inset 0 0 0 3px #ffd65a,0 0 40px rgba(255,214,90,.45);background:radial-gradient(circle,rgba(255,214,90,.16),rgba(63,233,255,.06) 70%)}
+.prolog.b3 .pl-s:not(.me) .land{scale:.8}
+.prolog .pl-s .you{position:absolute;left:0;top:calc(var(--w) * .55);translate:-50% 0;padding:2px 9px;border-radius:999px;font:800 12px 'Exo 2',sans-serif;color:#05253a;background:#7fe9ff;opacity:0;transition:opacity .4s .3s}
+.prolog.b2 .pl-s.me .you{opacity:1}
+.prolog .pl-lines{position:absolute;left:0;right:0;bottom:12%;height:60px;text-align:center}
+.prolog .pl-line{position:absolute;left:0;right:0;margin:0;font-size:40px;font-weight:800;letter-spacing:.01em;text-shadow:0 2px 24px rgba(63,120,255,.6);opacity:0;translate:0 14px;transition:opacity .45s ease,translate .55s cubic-bezier(.2,.9,.3,1)}
+.prolog .pl-line.on{opacity:1;translate:0 0;transition-delay:.28s}
+.prolog .pl-line.gone{opacity:0;translate:0 -12px;transition-duration:.25s,.3s}
+.prolog .pl-line em{font-style:normal;color:#ffd65a}
+.prolog .pl-dots{position:absolute;left:50%;bottom:6%;translate:-50% 0;display:flex;gap:6px}
+.prolog .pl-dots i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);transition:background .3s}
+.prolog .pl-dots i.on{background:#7fe9ff}
+@keyframes plFade{to{opacity:1}}
+.ftip small.crowd{display:block;margin-top:4px;font-size:14px;font-weight:700;color:#ffb3c1}
+
+/* ---------- the meter: what a hit is worth now, and how soon the battle comes ---------- */
+#st2hud .mval{margin-left:8px;display:flex;flex-direction:column;justify-content:center;line-height:1;font-family:'Exo 2',sans-serif;transition:opacity .3s}
+#st2hud .mval b{font-size:22px;font-weight:800;color:#ffd65a;text-shadow:0 0 10px rgba(255,180,60,.55)}
+#st2hud .mval small{margin-top:2px;font-size:10px;font-weight:800;letter-spacing:.14em;color:#cfd9ff;text-transform:uppercase}
+#st2hud .mval.zero b{color:#8d96c8;text-shadow:none}
+#st2hud .mval.bump b{animation:mvBump .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes mvBump{40%{scale:1.35}}
+#st2hud .mbat{position:absolute;left:64px;top:52px;padding:3px 10px 3px 18px;font:800 11px/1.2 'Exo 2',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#dfe6ff;white-space:nowrap;
+  background:rgba(13,15,58,.88);border-radius:0 0 8px 8px;box-shadow:inset 0 0 0 1px rgba(127,233,255,.35)}
+#st2hud .mbat b{color:#fff;font-size:12px}
+#st2hud .mbat.next{color:#ffd65a;box-shadow:inset 0 0 0 1px rgba(255,214,90,.6)}
+#st2hud .mbat[hidden]{display:none}
+
+/* ---------- a strike that lands ---------- */
+.cflash{position:absolute;inset:0;z-index:58;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),rgba(255,255,255,.85),rgba(255,200,120,.25) 18%,transparent 45%)}
+.cring{position:absolute;z-index:57;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;border:3px solid #ff5470;box-shadow:0 0 18px #ff5470}
+.mapv .base.cstruck .st2ship,.mapv .base.cstruck img{filter:brightness(2.2) saturate(.2) drop-shadow(0 0 10px #ff3b5c)!important}
+.celeb{position:absolute;left:50%;top:84px;z-index:62;translate:-50% 0;display:flex;align-items:center;gap:16px;padding:12px 26px 12px 18px;pointer-events:none;font-family:'Exo 2',sans-serif;color:#fff;
+  background:linear-gradient(180deg,rgba(60,8,30,.94),rgba(30,4,22,.94));border-radius:16px;box-shadow:inset 0 0 0 2px #ff5470,0 0 40px rgba(255,60,100,.45),0 12px 30px rgba(0,0,0,.4)}
+.celeb .k{display:block;font-size:30px;font-weight:900;font-style:italic;letter-spacing:.03em;text-transform:uppercase;line-height:1;background:linear-gradient(180deg,#fff,#ffd0d8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.celeb .avs{display:flex}
+.celeb .avs > *{width:34px;height:34px;margin-left:-8px;border-radius:50%;box-shadow:0 0 0 2px #ff5470;overflow:hidden}
+.celeb .avs > *:first-child{margin-left:0}
+.celeb .avs > span{display:block;background:var(--ban)}
+.celeb .avs img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.celeb .gain{font-size:38px;font-weight:900;color:#ffd65a;text-shadow:0 0 16px rgba(255,180,60,.6);min-width:3.4ch;text-align:right}
+.celeb .sub{display:block;margin-top:4px;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffb3c1}
+.celeb.blk{background:linear-gradient(180deg,rgba(10,24,70,.94),rgba(6,14,44,.94));box-shadow:inset 0 0 0 2px #6fa8ff,0 0 30px rgba(80,140,255,.4)}
+.celeb.blk .k{background:linear-gradient(180deg,#fff,#cfe0ff);-webkit-background-clip:text;background-clip:text}
+.celeb.blk .sub{color:#a9c6ff}
+.celeb{animation:cbIn .5s cubic-bezier(.2,1.3,.3,1) both}
+.celeb.out{animation:cbOut .4s ease-in forwards}
+@keyframes cbIn{from{opacity:0;scale:.6;translate:-50% -12px}}
+@keyframes cbOut{to{opacity:0;scale:.92;translate:-50% -10px}}
+.cfly{position:absolute;z-index:63;pointer-events:none;font:900 24px 'Exo 2',sans-serif;color:#ffd65a;text-shadow:0 0 12px rgba(255,180,60,.7)}
+#mypos .mysc.cgain{animation:cGain .7s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes cGain{35%{scale:1.18;filter:drop-shadow(0 0 12px rgba(255,214,90,.9))}}
+@media (prefers-reduced-motion: reduce){.celeb,.prolog .pl-stars,.prolog .pl-stars2,.prolog .pl-s .sh{animation:none!important}}
+</style>
+<script>
+(() => {
+  const MB = () => window.MAPB;
+  const gk = () => { const g = G.getBoundingClientRect(); return { g, k: g.width / G.offsetWidth || 1 }; };
+  const toG = r => { const { g, k } = gk(); return { x: (r.left - g.left + r.width / 2) / k, y: (r.top - g.top + r.height / 2) / k }; };
+  const BOLT = '<svg viewBox="0 0 24 24"><path d="M14.6 1.5 L4.5 13.2 H10.8 L8.4 22.5 L19.5 9.6 H13.1 Z" fill="#ffd65a" stroke="#7a2e00" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+
+  /* a little synth of its own, for the moments this pass adds */
+  let ac = null, bus = null;
+  const boot = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.gain.value = .9; const c = ac.createDynamicsCompressor(); c.threshold.value = -12; bus.connect(c); c.connect(ac.destination); };
+  addEventListener('pointerdown', boot, true); addEventListener('keydown', boot, true);
+  function tn(f, { t = 0, d = .3, v = .1, type = 'sine', a = .006, to } = {}) {
+    if (!ac || window.__muted) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d * .7);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + d + .05);
+  }
+  function noise(t, d, v) { if (!ac) return; const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length) ** 2;
+    const f = ac.createBiquadFilter(), g = ac.createGain(), t0 = ac.currentTime + t; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = v; n.buffer = b; n.connect(f); f.connect(g); g.connect(bus); n.start(t0); }
+  /* lands bumping into each other after a strike: a soft, low knock, louder for a harder hit */
+  window.__bumpCue = h => { boot(); tn(240, { d: .16, v: .04 + .07 * h, type: 'sine', to: 150 }); tn(480, { d: .06, v: .015 + .02 * h, type: 'triangle' }); };
+  const sfx = {
+    radio() { tn(1318.5, { d: .09, v: .05, type: 'square' }); tn(1760, { t: .1, d: .12, v: .05, type: 'square' }); tn(659.3, { t: .22, d: .5, v: .06, type: 'triangle', to: 987.8 }); },
+    impact() { tn(110, { d: .7, v: .22, type: 'sine', to: 38 }); noise(0, .5, .35); },
+    fanfare(n) { const ch = [523.3, 659.3, 784, 1046.5, 1318.5].slice(0, Math.min(5, 3 + n)); ch.forEach((f, i) => { tn(f, { t: i * .07, d: .55, v: .09, type: 'triangle' }); tn(f * 2, { t: i * .07, d: .3, v: .025 }); }); tn(1046.5, { t: ch.length * .07 + .05, d: .9, v: .07, type: 'triangle' }); },
+    tick(i) { tn(1200 + i * 40, { d: .05, v: .035, type: 'square' }); },
+    coin() { tn(987.8, { d: .12, v: .08, type: 'square' }); tn(1318.5, { t: .08, d: .35, v: .08, type: 'square' }); },
+    blocked() { tn(392, { d: .35, v: .08, type: 'triangle', to: 523.3 }); tn(784, { t: .05, d: .4, v: .04 }); },
+  };
+
+  /* ---------- 1. the opening: your class is a fleet, every ship holds land, biggest land wins ---------- */
+  let introOff = false, played = false;
+  const _io = window.__intro; window.__intro = on => { introOff = !on; };
+  /* one tutorial only: the five-beat map intro is retired; this opening goes straight to the first question */
+  _io(false);
+  const _brief = window.brief;
+  window.brief = function () {
+    if (played || introOff || P.rm || PJ?.on || /teacher/.test(location.hash) || document.readyState !== 'complete') return _brief.apply(this, arguments);
+    played = true; S.briefing = true; G.classList.add('briefing');
+    const self = this, args = arguments;
+    const SHIPS = ['ship-purple', 'ship-pink', 'ship-green', 'ship-red', 'ship-purple', 'ship-pink', 'ship-green', 'ship-red', 'ship-purple', 'ship-pink'];
+    /* a loose formation across the middle; you are in the centre */
+    const SPOTS = [[18, 30], [30, 52], [24, 72], [40, 26], [62, 30], [74, 54], [80, 30], [86, 70], [42, 74], [60, 72]];
+    const ov = document.createElement('div'); ov.className = 'prolog'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Your class is a fleet. Every ship holds land. Biggest land wins.');
+    ov.innerHTML = `<i class="pl-stars"></i><i class="pl-stars2"></i><p class="pl-k">MISSION</p><button class="pl-skip" type="button">Skip intro</button><div class="pl-fleet">
+      ${SPOTS.map(([x, y], i) => `<span class="pl-s" style="left:${x}%;top:${y}%;--d:${70 + (i * 13) % 30}px"><i class="land"></i><img class="sh" alt="" src="assets/spacetime/${SHIPS[i]}.png" style="--w:${44 + (i * 7) % 14}px;--r:${-30 + (i * 11) % 24}deg;--h:${(i * 23) % 40 - 20}deg;--bd:${-i * .4}s"></span>`).join('')}
+      <span class="pl-s me" style="left:51%;top:50%;--d:96px"><i class="land"></i><img class="sh" alt="" src="assets/spacetime/ship-hero.png" style="--w:66px;--r:-14deg;--h:0deg;--bd:0s"><span class="you">You</span></span></div>
+      <div class="pl-lines"><p class="pl-line">Your class is a fleet</p><p class="pl-line">Every ship holds land</p><p class="pl-line"><em>Biggest land</em> wins</p></div><span class="pl-dots"><i></i><i></i><i></i></span>`;
+    G.appendChild(ov);
+    /* the fleet flies in from the left */
+    if (!P.rm) ov.querySelectorAll('.pl-s').forEach((s, i) => s.animate([{ transform: `translateX(${-700 - i * 40}px)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }], { duration: 1500, delay: 80 + (i % 5) * 90, easing: 'cubic-bezier(.15,.85,.25,1)', fill: 'backwards' }));
+    const lines = [...ov.querySelectorAll('.pl-line')], dots = [...ov.querySelectorAll('.pl-dots i')];
+    let beat = -1, tm = 0, over = false;
+    const go = () => { if (over) return; beat++; clearTimeout(tm);
+      if (beat >= 3) return finish();
+      lines.forEach((l, i) => { l.classList.toggle('on', i === beat); l.classList.toggle('gone', i < beat); }); dots.forEach((d, i) => d.classList.toggle('on', i <= beat));
+      ov.classList.toggle('b2', beat >= 1); ov.classList.toggle('b3', beat >= 2); announce?.(lines[beat].textContent);
+      tm = setTimeout(go, [2100, 1900, 2300][beat]); };
+    function finish(skip) { if (over) return; over = true; clearTimeout(tm);
+      /* straight into the game: no map intro, no countdown */
+      $('#brief').hidden = true; G.classList.remove('briefing', 'ftue'); S.ftue = false; S.briefing = false; renderQuestion();
+      setTimeout(() => ov.classList.add('out'), skip ? 0 : 150); setTimeout(() => ov.remove(), 1000); }
+    ov.querySelector('.pl-skip').addEventListener('click', e => { e.stopPropagation(); finish(true); });
+    ov.addEventListener('click', go);
+    setTimeout(go, 700);
+  };
+
+  /* ---------- 3. the meter: what a hit is worth, and how soon the battle comes ---------- */
+  let lastV = -1;
+  setInterval(() => { const h = document.getElementById('st2hud'); if (!h || !S) return;
+    let v = h.querySelector('.mval'); if (!v) { v = document.createElement('span'); v.className = 'mval'; v.innerHTML = '<b></b><small>per hit</small>'; h.appendChild(v); }
+    let c = h.querySelector('.mbat'); if (!c) { c = document.createElement('span'); c.className = 'mbat'; h.appendChild(c); }
+    const amt = S.ftue ? hitOf(h.querySelectorAll('.fill i.on').length) : S.phase === 'question' || !S.bars ? hitOf(Math.min(S.bars || 0, ROUND)) : (S.hitAmt || 0);
+    if (amt !== lastV) { v.querySelector('b').textContent = '+' + amt; v.classList.toggle('zero', !amt); if (amt > lastV && lastV >= 0 && !P.rm) { v.classList.remove('bump'); void v.offsetWidth; v.classList.add('bump'); } lastV = amt; }
+    const left = Math.min(ROUND - (S.rq || 0), QS.length - S.q - (S.answered ? 1 : 0));
+    const show = S.phase === 'question' && !S.briefing && left >= 0;
+    c.hidden = !show; if (!show) return;
+    const fin = S.q + (ROUND - (S.rq || 0)) >= QS.length;
+    const html = 'Steal per hit · ' + (left <= 0 ? `${fin ? 'Final battle' : 'Battle'} <b>now</b>` : `${fin ? 'Final battle' : 'Battle'} in <b>${left}</b>`);
+    if (c.innerHTML !== html) c.innerHTML = html; c.classList.toggle('next', left <= 1);
+  }, 120);
+
+  /* ---------- 5. the Strike card and the aim say what you'd steal ---------- */
+  setInterval(() => { if (!S) return;
+    const k = document.getElementById('ck-strike'), sm = k?.querySelector('.cb-t small');
+    if (sm && S.phase === 'sky' && S.hitAmt) { const t = `Steal ${S.hitAmt} each`; if (sm.textContent !== t) { sm.textContent = t; k.setAttribute('aria-label', `Strike. Steal ${S.hitAmt} points from each player you hit. Key L.`); } }
+  }, 60);
+
+  /* ---------- 6. a strike that lands is a moment ---------- */
+  function ring(at, delay) { const e = document.createElement('i'); e.className = 'cring'; e.style.left = at.x + 'px'; e.style.top = at.y + 'px'; G.appendChild(e);
+    e.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(5)', opacity: 0 }], { duration: 750, delay, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }).onfinish = () => e.remove(); }
+  function celebrate(hits, gain, blocked) {
+    const M = MB(); if (!M?.wrap || !S) return;
+    const evs = S.log.filter(e => e.t === 'strike' && e.att === 'Maya' && e.variant === 'bomb').slice(-(hits + blocked.length));
+    const hitN = evs.filter(e => e.outcome === 'struckTarget').map(e => e.vic);
+    const pos = nm => { const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`); return b ? toG(b.getBoundingClientRect()) : null; };
+    const pts = hitN.map(pos).filter(Boolean), c = pts.length ? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length } : { x: G.offsetWidth / 2, y: G.offsetHeight / 2 };
+    if (hits) sfx.impact(); else sfx.blocked();
+    if (!P.rm && hits) {
+      /* a beat of hit-stop: a flash at the blast, the view pushes in, every ship hit flares and sends out a ring */
+      const fl = document.createElement('i'); fl.className = 'cflash'; fl.style.setProperty('--x', c.x + 'px'); fl.style.setProperty('--y', c.y + 'px'); G.appendChild(fl);
+      fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }).onfinish = () => fl.remove();
+      M.el.animate([{ scale: 1, filter: 'brightness(1.6) saturate(1.3)' }, { scale: 1.04, filter: 'none', offset: .18 }, { scale: 1 }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      pts.forEach((p, i) => { ring(p, i * 70); ring(p, 160 + i * 70); });
+      hitN.forEach(nm => { const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`); if (b) { b.classList.add('cstruck'); setTimeout(() => b.classList.remove('cstruck'), 520); } });
+    }
+    const k = !hits ? 'Blocked' : hits === 1 ? 'Direct hit' : hits === 2 ? 'Double hit' : hits === 3 ? 'Triple hit' : `${hits} hits`;
+    const sub = !hits ? `${blocked.length > 1 ? 'Their shields' : 'Their shield'} held` : blocked.length ? `${blocked.length} shielded` : `Stolen from ${hitN.length === 1 ? hitN[0] : hitN.length + ' players'}`;
+    const ban = document.createElement('div'); ban.className = 'celeb' + (hits ? '' : ' blk'); ban.setAttribute('role', 'status');
+    ban.innerHTML = `${hits ? `<span class="avs">${hitN.slice(0, 4).map(nm => avHTML(nm, '')).join('')}</span>` : ''}<span><span class="k">${k}</span><span class="sub">${sub}</span></span>${hits ? `<span class="gain">+0</span>` : ''}`;
+    setTimeout(() => {
+      G.appendChild(ban); announce?.(hits ? `${k}! You stole ${gain} points.` : `Blocked. ${sub}.`);
+      if (!hits) { setTimeout(() => ban.classList.add('out'), 2000); setTimeout(() => ban.remove(), 2450); return; }
+      sfx.fanfare(hits);
+      /* the points count up, then fly to your score */
+      const g = ban.querySelector('.gain'), steps = P.rm ? 1 : 14;
+      for (let i = 1; i <= steps; i++) setTimeout(() => { g.textContent = '+' + fmtP(Math.round(gain * i / steps)); if (i < steps) sfx.tick(i); }, 260 + i * 45);
+      setTimeout(() => {
+        const sc = document.querySelector('#mypos .mysc'); if (!sc || P.rm) return;
+        const a = toG(g.getBoundingClientRect()), b = toG(sc.getBoundingClientRect()), f = document.createElement('span'); f.className = 'cfly'; f.textContent = g.textContent; G.appendChild(f);
+        f.animate([{ transform: `translate(${a.x}px,${a.y}px) translate(-50%,-50%) scale(1)`, opacity: 1 }, { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 40}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: .5 }, { transform: `translate(${b.x}px,${b.y}px) translate(-50%,-50%) scale(.5)`, opacity: .2 }], { duration: 650, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' })
+          .onfinish = () => { f.remove(); sfx.coin(); sc.classList.remove('cgain'); void sc.offsetWidth; sc.classList.add('cgain'); setTimeout(() => sc.classList.remove('cgain'), 800); };
+      }, 1300);
+      setTimeout(() => ban.classList.add('out'), 2900); setTimeout(() => ban.remove(), 3350);
+    }, P.rm ? 0 : 360);
+  }
+  const hookMBP = () => { const B = window.MBP; if (!B?.result) return setTimeout(hookMBP, 300); if (B.__celeb) return; B.__celeb = true;
+    const _r = B.result; B.result = function (hits, lost, blocked) { const r = _r.apply(this, arguments); try { celebrate(hits, lost, blocked || []); } catch (e) { console.warn(e); } return r; }; };
+  hookMBP();
+})();
+</script>
+
+<style>
+/* ===== Meter pass (2026-11-13): the strike meter is three slim bars with what each one steals written on it.
+   One line under it says what the numbers mean and when the battle comes. The radar is retired ===== */
+#qradar{display:none!important}
+html body.st2.st2.st2.st2 div#st2hud{top:14px;left:18px;align-items:flex-start}
+html body.st2.st2.st2.st2 div#st2hud .bd{width:50px!important;height:50px!important}
+html body.st2.st2.st2.st2 div#st2hud .bd img{width:38px!important}
+html body.st2.st2.st2.st2 div#st2hud .bar{margin-left:8px!important;width:auto!important;height:auto!important;padding:5px!important;background:rgba(10,12,48,.82)!important;clip-path:none!important;border-radius:10px!important;
+  box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.45),0 4px 14px rgba(0,0,0,.3)!important}
+html body.st2.st2.st2.st2 div#st2hud .bar::before,html body.st2.st2.st2.st2 div#st2hud .bar::after{display:none!important}
+html body.st2.st2.st2.st2 div#st2hud .bar > :not(.fill){display:none!important}
+html body.st2.st2.st2.st2 div#st2hud .fill{display:flex!important;align-items:center!important;min-height:26px!important;max-height:none!important;gap:4px!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;clip-path:none!important;position:static!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i{position:relative!important;flex:none!important;width:54px!important;height:26px!important;min-height:26px!important;max-height:none!important;inset:auto!important;margin:0!important;border-radius:6px!important;clip-path:none!important;transform:none!important;
+  background:rgba(255,255,255,.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)!important;transition:background .25s,box-shadow .25s!important;animation:none!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i::before{content:attr(data-v)!important;display:grid!important;place-items:center;position:absolute!important;inset:0!important;margin:0!important;padding:0!important;background:none!important;clip-path:none!important;transform:none!important;opacity:1!important;
+  font:800 15px/1 'Exo 2',sans-serif!important;letter-spacing:.02em;color:rgba(214,222,255,.45)!important;text-shadow:none!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i::after{display:none!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on[data-z="1"]{background:linear-gradient(180deg,#ffe36b,#ffc21f)!important;box-shadow:0 0 12px rgba(255,200,40,.55)!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on[data-z="2"]{background:linear-gradient(180deg,#ffae5a,#ff7a1f)!important;box-shadow:0 0 12px rgba(255,130,40,.55)!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on[data-z="3"]{background:linear-gradient(180deg,#ff7a7a,#ff3b4a)!important;box-shadow:0 0 14px rgba(255,60,80,.6)!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on::before{color:#2a1000!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on.pend{background:rgba(255,255,255,.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i.on.pend::before{color:rgba(214,222,255,.45)!important}
+html body.st2.st2.st2.st2 div#st2hud .mval{display:none!important}
+html body.st2.st2.st2.st2 div#st2hud .mbat{left:66px!important;top:42px!important;padding:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;
+  font:700 11px/1.2 'Exo 2',sans-serif!important;letter-spacing:.1em!important;color:#b9c3f0!important;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+html body.st2.st2.st2.st2 div#st2hud .mbat b{color:#fff!important;font-size:11px!important}
+html body.st2.st2.st2.st2 div#st2hud .mbat.next b{color:#ffd65a!important}
+html body.st2.st2.st2.st2 div#st2hud .fill i[data-z].on.ignite{animation:cellIgnite .7s ease-out!important}
+</style>
+<script>
+(() => {
+  /* each bar carries what it steals per hit (100 / 300 / 500; 300 / 500 in sets of 2) */
+  setInterval(() => { const cs = document.querySelectorAll('#st2hud .fill i'); if (!cs.length) return; const z = ZONES();
+    cs.forEach((c, i) => { const v = String(z[i] ?? ''); if (c.dataset.v !== v) c.dataset.v = v; });
+    const m = document.querySelector('#st2hud .mbat'); if (m && !m.hidden && !m.dataset.pre) m.dataset.pre = 1; }, 200);
+})();
+</script>
+
+
+
+<style>
+/* ===== Ships fly (2026-11-13): on the battlefield every ship flies slowly around the map, nose first, and its land (the circle)
+   goes with it. Lands nudge apart when they meet and turn back at the edges. A strike hits whoever is in range when it lands ===== */
+html body.st2 .game.wide .mapv .wrap .base .st2ship{rotate:var(--hd,-20deg)!important;transition:rotate .5s linear}
+</style>
+<script>
+(() => {
+  const V = new Map();   /* each land's velocity and heading */
+  let last = 0, pause = 0, ptr = null, lastAim = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const M = window.MAPB;
+    if (!M?.wrap || !M.pos || !S || P.rm || !G.classList.contains('wide') || S.briefing) { last = now; return; }
+    /* hold still while a strike plays out, while the shield zooms in, and while the turn opens */
+    if (M.busy || M.el.classList.contains('shfocus') || G.classList.contains('warp') || G.classList.contains('scanning')) { pause = now + 2600; last = now; return; }
+    if (now < pause || now - last < 30) { if (now < pause) last = now; return; }
+    const dt = Math.min(.06, (now - last) / 1000); last = now;
+    const all = [...M.pos.keys()], cw = M.cw, ch = M.ch, W = M.cols * cw, H = M.rows * ch, R = nm => M.cr?.get(nm) || cw * .3;
+    const B = all.map((nm, i) => { const p = M.baseXY(nm); let v = V.get(nm);
+      if (!v) { const a = rnd(0, Math.PI * 2); v = { a, sp: rnd(12, 24), vx: 0, vy: 0, hd: a }; V.set(nm, v); }
+      return { nm, i, x: p.x, y: p.y, r: R(nm), v }; });
+    B.forEach(b => { const v = b.v;
+      /* wander: the heading turns a little at a time */
+      v.a += rnd(-1, 1) * 1.2 * dt;
+      /* turn back from the edges (the same margins as the layout: room for name tags and the HUD) */
+      const x0 = b.r + 14, x1 = W - b.r - 14, y0 = b.r + 40, y1 = H - b.r - 30, m = 60;
+      let sx = 0, sy = 0; if (b.x < x0 + m) sx += 1; if (b.x > x1 - m) sx -= 1; if (b.y < y0 + m) sy += 1; if (b.y > y1 - m) sy -= 1;
+      /* and from lands close by */
+      B.forEach(o => { if (o === b) return; const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1, gap = b.r + o.r + 24; if (d < gap) { sx += dx / d * (gap - d) / 20; sy += dy / d * (gap - d) / 20; } });
+      if (sx || sy) { const want = Math.atan2(sy, sx); let da = Math.atan2(Math.sin(want - v.a), Math.cos(want - v.a)); v.a += da * Math.min(1, 2.2 * dt); }
+      const tvx = Math.cos(v.a) * v.sp, tvy = Math.sin(v.a) * v.sp; v.vx += (tvx - v.vx) * Math.min(1, 1.5 * dt); v.vy += (tvy - v.vy) * Math.min(1, 1.5 * dt);
+      b.x = Math.max(x0, Math.min(x1, b.x + v.vx * dt)); b.y = Math.max(y0, Math.min(y1, b.y + v.vy * dt)); });
+    /* lands never overlap: a gentle push apart */
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; const ov = a.r + b.r + 6 - d; if (ov > 0) { a.x -= dx / d * ov / 2; a.y -= dy / d * ov / 2; b.x += dx / d * ov / 2; b.y += dy / d * ov / 2; } }
+    B.forEach(b => { const c = M.pos.get(b.nm), cx = (c % M.cols + .5) * cw, cy = (Math.floor(c / M.cols) + .5) * ch; M.jit[b.i] = [(b.x - cx) / cw, (b.y - cy) / ch];
+      const be = M.wrap.querySelector(`.base[data-n="${CSS.escape(b.nm)}"]`), te = M.wrap.querySelector(`.terr[data-n="${CSS.escape(b.nm)}"]`);
+      [be, te].forEach(e => { if (e) { e.style.left = b.x.toFixed(1) + 'px'; e.style.top = b.y.toFixed(1) + 'px'; } });
+      /* the ship points where it's going (the art faces right) */
+      const hd = Math.atan2(b.v.vy, b.v.vx) * 180 / Math.PI; let d = hd - b.v.hd; d = ((d + 540) % 360) - 180; b.v.hd += d * .15;
+      if (be) be.style.setProperty('--hd', b.v.hd.toFixed(1) + 'deg'); });
+    /* while aiming, what the blast would hit follows the ships: re-aim at the pointer a few times a second */
+    if (M.el.classList.contains('aiming') && ptr && now - lastAim > 150) { lastAim = now;
+      /* only when a ship drifts into or out of the zone: which lands touch the lit squares */
+      const lit = [...M.wrap.querySelectorAll('.cells .cell.l1,.cells .cell.l2,.cells .cell.l3')];
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; lit.forEach(c => { x0 = Math.min(x0, c.offsetLeft); y0 = Math.min(y0, c.offsetTop); x1 = Math.max(x1, c.offsetLeft + c.offsetWidth); y1 = Math.max(y1, c.offsetTop + c.offsetHeight); });
+      const sig = lit.length ? B.filter(b => { const k = b.r * .55, dx = b.x - Math.max(x0, Math.min(x1, b.x)), dy = b.y - Math.max(y0, Math.min(y1, b.y)); return dx * dx + dy * dy < k * k; }).map(b => b.nm).join() : '';
+      if (sig !== tick.sig) { tick.sig = sig; const sp = window.SFX?.play; if (sp) window.SFX.play = (k, ...r) => k === 'hover' ? null : sp.call(window.SFX, k, ...r);
+        M.aim = null; M.el.dispatchEvent(new PointerEvent('pointermove', { clientX: ptr.x, clientY: ptr.y, bubbles: true })); if (sp) window.SFX.play = sp; } }
+  }
+  addEventListener('pointermove', e => { if (e.isTrusted) ptr = { x: e.clientX, y: e.clientY }; }, true);
+  requestAnimationFrame(tick);
+})();
+</script>
+
+<style>
+/* ===== Battlefield vibe + targets (2026-11-13): the battlefield before you choose looks like the aiming view the designer liked
+   (the neon cockpit round the edges, the plus grid); while aiming, every ship the blast would hit turns the same neon red.
+   The HUD's ship icon is now a strike bolt ===== */
+html body.st2 .game.wide.skyview:not(.warp):not(.scanning) .st2pit{opacity:1!important;transform:translateY(23%) scale(1.26)!important}
+html body.st2 .game.wide.skyview .mapv:not(.aiming) .plus{opacity:.62!important}
+/* the ships in the blast: one colour, so you know who you're targeting */
+html body.st2 .game .mapv.aiming .wrap .base.hit .st2ship{filter:grayscale(1) brightness(1.25) sepia(1) hue-rotate(-48deg) saturate(6) drop-shadow(0 0 10px #ff2d6f) drop-shadow(0 0 3px #ff2d6f)!important}
+html body.st2 .game .mapv.aiming .wrap .terr.tgt{box-shadow:inset 0 0 0 3px #ff2d6f,0 0 22px rgba(255,45,111,.55)!important;background:radial-gradient(circle,rgba(255,45,111,.18),rgba(255,45,111,.05) 70%)!important}
+html body.st2 .game .mapv.aiming .wrap .base:not(.hit):not(.me) .st2ship{opacity:.7}
+/* HUD: a strike bolt instead of the ship; dim when the meter is empty, glowing when it's full */
+html body.st2 #st2hud .bd > img{display:none!important}
+#st2hud .bd .bdi{width:30px;height:30px;filter:drop-shadow(0 0 4px rgba(255,180,60,.5));transition:filter .3s,opacity .3s}
+#st2hud.empty .bd .bdi{opacity:.5;filter:grayscale(.7)}
+#st2hud.full .bd .bdi{filter:drop-shadow(0 0 10px rgba(255,200,60,.95))}
+</style>
+<script>
+(() => {
+  const BOLT = '<svg class="bdi" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bdig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffc83a"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient></defs><path d="M14.6 1.5 L4.5 13.2 H10.8 L8.4 22.5 L19.5 9.6 H13.1 Z" fill="url(#bdig)" stroke="#7a2e00" stroke-width="1.3" stroke-linejoin="round"/><path d="M13.6 4.5 L7.2 12 H11" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.1" stroke-linecap="round"/></svg>';
+  setInterval(() => { if (!S) return;
+    G.classList.toggle('skyview', S.phase === 'sky');
+    const h = document.getElementById('st2hud'), bd = h?.querySelector('.bd');
+    if (bd && !bd.querySelector('.bdi')) bd.insertAdjacentHTML('afterbegin', BOLT);
+    h?.classList.toggle('empty', !(S.bars > 0));
+    const M = window.MAPB; if (!M?.wrap) return;
+    const hit = new Set([...M.wrap.querySelectorAll('.base.hit')].map(b => b.dataset.n));
+    M.wrap.querySelectorAll('.terr').forEach(t => t.classList.toggle('tgt', hit.has(t.dataset.n)));
+  }, 100);
+})();
+</script>
+
+<style>
+/* ===== Shields you can see once you're aiming (2026-11-13): while you answer, a classmate's shield is hidden.
+   The moment you pick Strike, every shielded land shows its dome, so you can aim around them ===== */
+.mapv .shdome{position:absolute;z-index:5;inset:-7%;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.22),rgba(120,190,255,.1) 45%,rgba(80,150,255,.18) 100%);
+  box-shadow:inset 0 0 0 2px rgba(160,215,255,.85),inset 0 0 18px rgba(120,190,255,.5),0 0 18px rgba(90,160,255,.45);
+  transition:opacity .35s ease,scale .45s cubic-bezier(.2,.9,.3,1.3);scale:.6}
+.mapv.aiming .shdome{opacity:1;scale:1}
+.mapv .shdome::after{content:"";position:absolute;left:50%;top:6%;width:26px;height:30px;translate:-50% 0;opacity:.85;
+  background:#cdeaff;clip-path:polygon(50% 0,100% 22%,100% 62%,50% 100%,0 62%,0 22%);filter:drop-shadow(0 0 6px rgba(140,210,255,.9))}
+/* a land in the blast that a shield covers: blue, not red */
+html body.st2 .game .mapv.aiming .wrap .base.hit.blk .st2ship{filter:brightness(1.1) drop-shadow(0 0 10px #8fd0ff)!important}
+html body.st2 .game .mapv.aiming .wrap .terr.tgt.blk{box-shadow:inset 0 0 0 3px #8fd0ff,0 0 22px rgba(140,200,255,.5)!important;background:radial-gradient(circle,rgba(140,200,255,.16),rgba(140,200,255,.04) 70%)!important}
+.mapv .pred.blk{background:linear-gradient(180deg,#dcefff,#9fd9ff)!important;color:#07243f!important;box-shadow:0 3px 10px rgba(60,130,220,.45)!important}
+@media (prefers-reduced-motion: reduce){.mapv .shdome{transition:none}}
+</style>
+<script>
+(() => {
+  setInterval(() => {
+    const M = window.MAPB; if (!M?.wrap || !S) return;
+    const aim = M.el.classList.contains('aiming');
+    M.wrap.querySelectorAll('.terr').forEach(t => {
+      const nm = t.dataset.n; if (!nm || nm === 'Maya') return;
+      const sh = aim ? shieldOf(nm) : null, on = !!sh && sh.type !== 'stealth';
+      let d = t.querySelector('.shdome');
+      if (!on) { d?.remove(); return; }
+      if (!d) { d = document.createElement('i'); d.className = 'shdome'; t.appendChild(d); }
+    });
+    /* the red target ring goes blue where a shield covers it */
+    const blk = new Set([...M.wrap.querySelectorAll('.base.hit.blk')].map(b => b.dataset.n));
+    M.wrap.querySelectorAll('.terr.tgt').forEach(t => t.classList.toggle('blk', blk.has(t.dataset.n)));
+  }, 120);
+})();
+</script>
+
+<script>
+/* ===== Sound: nothing dull after a right answer (2026-11-16) =====
+   Passing someone in the rankings played passed.ogg, a one-second sample. A right answer gains you 600, which usually passes
+   someone, so that sample landed on top of the correct-answer cue and was the last thing you heard. It is now a short rise of its own. */
+(() => {
+  let ac = null, bus = null;
+  const boot = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.gain.value = .9; bus.connect(ac.destination); };
+  addEventListener('pointerdown', boot, true); addEventListener('keydown', boot, true);
+  const tn = (f, t, d, v, type = 'triangle') => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + .005); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + d + .05); };
+  /* passing someone: two quick notes up, under the answer cue, not over it */
+  const passed = () => { boot(); tn(1568, .26, .16, .05); tn(2093, .33, .3, .055); };
+  const hook = () => { const X = window.SFX; if (!X?.play) return setTimeout(hook, 300); if (X.__pass) return; X.__pass = true;
+    const p = X.play; X.play = function (k, o) { if (k === 'passed') { passed(); return null; } return p.call(this, k, o); }; };
+  hook();
+})();
+</script>
+
+<style>
+/* ===== The launch (2026-11-16): the moment between the last answer and the battlefield is the high point of a round.
+   Three beats: your charge reads back in the cockpit, the ship punches out, and what you bring is declared on arrival.
+   All three scale with how many you got right, so three right feels different from one ===== */
+/* 1: the readback */
+.game.rback .q-card,.game.rback #answers{opacity:.25!important;transition:opacity .35s!important}
+html body.st2 #st2hud.rb .bar{box-shadow:inset 0 0 0 1.5px rgba(255,214,90,.9),0 0 24px rgba(255,180,60,.5)!important;transition:box-shadow .3s}
+html body.st2 #st2hud .fill i.rbf{animation:rbFlash .42s ease-out}
+@keyframes rbFlash{35%{filter:brightness(2.2) drop-shadow(0 0 14px rgba(255,220,120,.95));scale:1.12}}
+.rbring{position:absolute;z-index:44;border-radius:50%;pointer-events:none;border:2px solid rgba(255,214,90,.9)}
+/* 2: the launch */
+.game.punch .st2pit{animation:pitPunch .62s cubic-bezier(.5,0,.75,0) forwards}
+@keyframes pitPunch{to{transform:scale(2.3);opacity:0}}
+.lstreak{position:absolute;z-index:18;pointer-events:none;border-radius:2px;background:linear-gradient(90deg,rgba(160,220,255,0),#dff3ff)}
+/* 3: what you bring */
+.pwup{position:absolute;left:50%;top:21%;z-index:62;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:2px;
+  pointer-events:none;font-family:'Exo 2',sans-serif;text-align:center;white-space:nowrap}
+.pwup .k{font-size:15px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:#ffd65a;text-shadow:0 0 14px rgba(255,180,60,.8)}
+.pwup b{font-size:62px;font-weight:900;font-style:italic;line-height:1;letter-spacing:.01em;text-transform:uppercase;
+  background:linear-gradient(180deg,#fff 10%,#ffd65a 55%,#ff9a1f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 22px rgba(255,170,40,.65)) drop-shadow(0 3px 0 rgba(120,50,0,.5))}
+.pwup b small{font-size:22px;font-weight:800;font-style:normal;letter-spacing:.14em}
+.pwup.t2 .k{color:#ffae5a}.pwup.t2 b{background:linear-gradient(180deg,#fff 10%,#ffae5a 55%,#ff6a1f 100%);-webkit-background-clip:text;background-clip:text}
+.pwup.t1 .k{color:#ffe36b}.pwup.t1 b{background:linear-gradient(180deg,#fff 10%,#ffe36b 55%,#ffb300 100%);-webkit-background-clip:text;background-clip:text}
+.pwup.t0 .k{color:#9fd9ff;text-shadow:0 0 12px rgba(100,180,255,.7)}
+.pwup.t0 b{font-size:46px;background:linear-gradient(180deg,#fff 10%,#9fd9ff 60%,#4f8fd6 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 16px rgba(90,160,255,.5))}
+.pwup{animation:pwIn .5s cubic-bezier(.2,1.4,.35,1) both}
+.pwup.out{animation:pwOut .4s ease-in forwards}
+@keyframes pwIn{from{opacity:0;scale:.5;filter:blur(6px)}}
+@keyframes pwOut{to{opacity:0;scale:1.14;filter:blur(4px)}}
+.pwave{position:absolute;left:50%;top:21%;z-index:61;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;pointer-events:none;
+  border:3px solid rgba(255,214,90,.85);animation:pwWave .75s cubic-bezier(.2,.8,.3,1) forwards}
+.pwup.t0 ~ .pwave,.pwave.c{border-color:rgba(140,200,255,.8)}
+@keyframes pwWave{to{transform:scale(22);opacity:0}}
+/* the cards wait for it */
+.game.powerup #ck,.game.powerup .loot{opacity:0!important;pointer-events:none}
+@media (prefers-reduced-motion: reduce){.pwup,.pwave,.game.punch .st2pit,html body.st2 #st2hud .fill i.rbf{animation:none!important}}
+</style>
+<script>
+(() => {
+  /* a synth of its own for the three beats */
+  let ac = null, bus = null;
+  const boot = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.gain.value = .9; const c = ac.createDynamicsCompressor(); c.threshold.value = -12; bus.connect(c); c.connect(ac.destination); };
+  addEventListener('pointerdown', boot, true); addEventListener('keydown', boot, true);
+  function tn(f, { t = 0, d = .3, v = .1, type = 'triangle', to, a = .006 } = {}) {
+    if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d * .85);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(.0005, t0 + d);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + d + .05);
+  }
+  function noise(t, d, v, lp = 800) { if (!ac) return; const n = ac.createBufferSource(), b = ac.createBuffer(1, Math.max(1, ac.sampleRate * d), ac.sampleRate), ch = b.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+    const f = ac.createBiquadFilter(), g = ac.createGain(), t0 = ac.currentTime + t; f.type = 'lowpass'; f.frequency.setValueAtTime(lp, t0); g.gain.value = v; n.buffer = b; n.connect(f); f.connect(g); g.connect(bus); n.start(t0); }
+
+  const G_ = G, hud = () => document.getElementById('st2hud');
+  const toG = r => { const g = G_.getBoundingClientRect(), k = g.width / G_.offsetWidth || 1; return { x: (r.left - g.left + r.width / 2) / k, y: (r.top - g.top + r.height / 2) / k }; };
+
+  /* ---------- 1. the readback: the charge you built runs back through the meter ---------- */
+  function readback(n) {
+    const h = hud(); if (!h) return;
+    h.classList.add('rb'); G_.classList.add('rback');
+    const cells = [...h.querySelectorAll('.fill i')].slice(0, n);
+    cells.forEach((c, i) => setTimeout(() => {
+      if (!P.rm) { c.classList.remove('rbf'); void c.offsetWidth; c.classList.add('rbf'); setTimeout(() => c.classList.remove('rbf'), 440);
+        const p = toG(c.getBoundingClientRect()), e = document.createElement('i'); e.className = 'rbring';
+        e.style.cssText = `left:${p.x - 14}px;top:${p.y - 14}px;width:28px;height:28px`; G_.appendChild(e);
+        e.animate([{ transform: 'scale(.4)', opacity: .9 }, { transform: 'scale(3)', opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).onfinish = () => e.remove(); }
+      tn([523.3, 659.3, 784][i] || 784, { d: .3, v: .1 }); tn(([523.3, 659.3, 784][i] || 784) * 2, { d: .16, v: .03, type: 'sine' });
+    }, 90 + i * 190));
+    /* the engines take it: a rising hum under the readback */
+    tn(110, { t: .25, d: .9, v: .07, type: 'sawtooth', to: 330 });
+  }
+  function noCharge() { tn(196, { d: .5, v: .07, type: 'sine', to: 147 }); }
+
+  /* ---------- 2. the launch ---------- */
+  function punch() {
+    if (!P.rm) {
+      G_.classList.add('punch'); setTimeout(() => G_.classList.remove('punch'), 700);
+      const W = G_.offsetWidth, H = G_.offsetHeight;
+      for (let i = 0; i < 16; i++) { const e = document.createElement('i'); e.className = 'lstreak';
+        const y = Math.random() * H, w = 60 + Math.random() * 220, h = 1 + Math.random() * 2;
+        e.style.cssText = `left:${W}px;top:${y}px;width:${w}px;height:${h}px`; G_.appendChild(e);
+        e.animate([{ transform: 'translateX(0) scaleX(.2)', opacity: 0 }, { opacity: .9, offset: .3 }, { transform: `translateX(${-W - w}px) scaleX(1)`, opacity: 0 }],
+          { duration: 420 + Math.random() * 260, delay: i * 18, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' }).onfinish = () => e.remove(); }
+    }
+    tn(70, { d: .75, v: .18, type: 'sawtooth', to: 240 }); noise(.05, .5, .22, 1400); tn(440, { t: .08, d: .5, v: .05, type: 'triangle', to: 1200 });
+  }
+
+  /* ---------- 3. what you bring ---------- */
+  const WORD = { 3: 'Max power', 2: 'Charged', 1: 'Charged', 0: 'No charge' };
+  function declare() {
+    const right = Math.max(0, Math.min(ROUND, S.tierRight ?? 0)), amt = S.hitAmt || 0, t = right >= ROUND ? 3 : right === 0 ? 0 : right >= 2 ? 2 : 1;
+    const el = document.createElement('div'); el.className = 'pwup t' + t; el.setAttribute('role', 'status');
+    el.innerHTML = amt ? `<span class="k">${WORD[t]}</span><b>Steal ${fmtP(amt)} <small>each</small></b>` : `<span class="k">${WORD[0]}</span><b>Shield only</b>`;
+    G_.appendChild(el); G_.classList.add('powerup');
+    if (!P.rm) { const w = document.createElement('i'); w.className = 'pwave' + (amt ? '' : ' c'); G_.appendChild(w); setTimeout(() => w.remove(), 800); }
+    announce?.(amt ? `${WORD[t]}. Your strike steals ${amt} from each player it hits.` : 'No charge. Shield only.');
+    if (amt) { const ch = t === 3 ? [523.3, 659.3, 784, 1046.5, 1318.5] : t === 2 ? [523.3, 659.3, 784, 1046.5] : [523.3, 659.3, 784];
+      ch.forEach((f, i) => { tn(f, { t: i * .065, d: .6, v: .1 }); tn(f * 2, { t: i * .065, d: .3, v: .025, type: 'sine' }); });
+      if (t === 3) { tn(1046.5, { t: .4, d: 1.1, v: .09 }); tn(1568, { t: .4, d: 1.1, v: .07 }); }
+      noise(0, .25, .12, 2600);
+    } else { tn(392, { d: .5, v: .07, type: 'sine' }); tn(293.7, { t: .1, d: .6, v: .06, type: 'sine' }); }
+    setTimeout(() => G_.classList.remove('powerup'), 620);
+    setTimeout(() => el.classList.add('out'), 1250); setTimeout(() => el.remove(), 1700);
+  }
+
+  /* the three beats, hung off the turn opening */
+  const _open = window.openSky;
+  window.openSky = function () {
+    const self = this, args = arguments, right = Math.max(0, Math.min(ROUND, S.tierRight ?? 0));
+    if (S.ftue || P.rm || G_.classList.contains('rback')) return _open.apply(self, args);
+    boot();
+    if (right) readback(right); else noCharge();
+    const hold = right ? 220 + right * 190 + 160 : 420;
+    setTimeout(() => { G_.classList.remove('rback'); hud()?.classList.remove('rb'); punch(); _open.apply(self, args); }, hold);
+  };
+  /* the declaration lands as the battlefield finishes opening */
+  let said = false;
+  setInterval(() => {
+    if (!S) return;
+    if (S.phase !== 'sky') { said = false; return; }
+    if (said || S.ftue) return;
+    if (G_.classList.contains('wide') && !G_.classList.contains('scanning') && !G_.classList.contains('warp')) { said = true; declare(); }
+  }, 60);
+})();
+</script>
+
 </body>
 </html>
