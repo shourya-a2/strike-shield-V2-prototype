@@ -3534,7 +3534,7 @@ function effectOf(variant, att, vic) {
   if (variant === 'swap') { const a = pw(att), b = pw(vic); if (a !== b) { d[att] = b - a; d[vic] = a - b; } }
   /* Precision: half of what the target has. With nothing (or less than nothing) there is nothing to take; the real amount comes from the server */
   else if (variant === 'precision') { const share = att === 'Maya' && S.charge ? .5 * S.charge / CH_MAX : .5, loss = Math.round(Math.max(0, pw(vic)) * share); if (loss) d[vic] = -loss; }
-  else { const v = att === 'Maya' && S.charge ? S.charge : Math.round(P_HIT * (att !== 'Maya' && window.__rivalK || 1) / 10) * 10; d[vic] = -v; /* a strike steals: the striker gains what the target loses */ if (att !== vic) d[att] = v; }
+  else { d[vic] = -(att === 'Maya' && S.charge ? S.charge : Math.round(P_HIT * (att !== 'Maya' && window.__rivalK || 1) / 10) * 10); }
   return d;
 }
 function deflectTo(att, vic) {
@@ -6145,7 +6145,7 @@ body.rm .mapv .wrap{transition:none}
         const amt = w.amt, sh = shieldOf(w.nm), bp = baseXY(w.nm);
         if (sh && sh.type !== 'stealth') { useShield(w.nm); blocked.push(w.nm); floatTag('Blocked', bp.x, bp.y - 30, 'blk'); }
         else { setPw(w.nm, pw(w.nm) - amt); hit.push(`${w.nm} −${amt}`); floatTag(`−${amt}`, bp.x, bp.y - 30, 'big'); const be = baseEl(w.nm); if (be) { const dx = bp.x - p.x, dy = bp.y - p.y, d = Math.hypot(dx, dy) || 1; be.style.setProperty('--kx', (dx / d * 14).toFixed(1) + 'px'); be.style.setProperty('--ky', (dy / d * 14).toFixed(1) + 'px'); be.classList.remove('knock'); void be.offsetWidth; be.classList.add('knock'); later(() => be.classList.remove('knock'), 700); } }
-        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt, Maya: amt } });
+        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt } });
         remember('Maya', w.nm, !sh);
       });
       later(() => { sizes(); drawTrails(); }, 250);
@@ -6153,7 +6153,7 @@ body.rm .mapv .wrap{transition:none}
       const res = document.createElement('div'); res.className = 'res';
       res.innerHTML = `<b>${hit.length ? `Hit ${hit.length} ${hit.length === 1 ? 'player' : 'players'}` : 'All blocked'}</b>${hit.join(' · ')}${blocked.length ? `${hit.length ? '<br>' : ''}${blocked.join(', ')}'s shield${blocked.length > 1 ? 's' : ''} blocked it` : ''}`;
       M.el.querySelector('.tip').style.visibility = 'hidden';
-      { const lost = b.who.filter(w => !blocked.includes(w.nm)).reduce((a, w) => a + w.amt, 0); /* a strike steals: what they lose, you gain */ if (lost) setPw('Maya', pw('Maya') + lost); window.MBP?.result(hit.length, lost, blocked); }
+      { const lost = b.who.filter(w => !blocked.includes(w.nm)).reduce((a, w) => a + w.amt, 0); window.MBP?.result(hit.length, lost, blocked); }
       announce(`${res.textContent}.`);
       M.wrap.querySelectorAll('.cell.sel').forEach(e => e.classList.remove('sel'));
       later(() => { window.MBP?.hide(); M.el.querySelector('.tip').style.visibility = ''; M.el.classList.remove('aiming'); M.busy = false; A.mode = null; riseQuestion(); }, P.rm ? 2600 : 4600);
@@ -11255,7 +11255,7 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
 
 <style>
 /* ===== Feedback pass (2026-11-13): the world before the intro, why each set of questions starts,
-   a strike that steals and is worth seeing, the meter's value and countdown, a radar centred on you ===== */
+   a strike that is worth seeing, the meter's value and countdown, a radar centred on you ===== */
 
 /* ---------- the opening: your class is a fleet ---------- */
 .prolog{position:absolute;inset:0;z-index:90;overflow:hidden;cursor:pointer;font-family:'Exo 2',sans-serif;color:#fff;
@@ -11318,7 +11318,7 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
 .celeb .avs > *:first-child{margin-left:0}
 .celeb .avs > span{display:block;background:var(--ban)}
 .celeb .avs img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
-.celeb .gain{font-size:38px;font-weight:900;color:#ffd65a;text-shadow:0 0 16px rgba(255,180,60,.6);min-width:3.4ch;text-align:right}
+.celeb .gain{font-size:38px;font-weight:900;color:#ffd0d8;text-shadow:0 0 16px rgba(255,60,100,.75);min-width:3.4ch;text-align:right}
 .celeb .sub{display:block;margin-top:4px;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffb3c1}
 .celeb.blk{background:linear-gradient(180deg,rgba(10,24,70,.94),rgba(6,14,44,.94));box-shadow:inset 0 0 0 2px #6fa8ff,0 0 30px rgba(80,140,255,.4)}
 .celeb.blk .k{background:linear-gradient(180deg,#fff,#cfe0ff);-webkit-background-clip:text;background-clip:text}
@@ -11410,14 +11410,14 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
     const show = S.phase === 'question' && !S.briefing && left >= 0;
     c.hidden = !show; if (!show) return;
     const fin = S.q + (ROUND - (S.rq || 0)) >= QS.length;
-    const html = 'Steal per hit · ' + (left <= 0 ? `${fin ? 'Final battle' : 'Battle'} <b>now</b>` : `${fin ? 'Final battle' : 'Battle'} in <b>${left}</b>`);
+    const html = 'Damage per hit · ' + (left <= 0 ? `${fin ? 'Final battle' : 'Battle'} <b>now</b>` : `${fin ? 'Final battle' : 'Battle'} in <b>${left}</b>`);
     if (c.innerHTML !== html) c.innerHTML = html; c.classList.toggle('next', left <= 1);
   }, 120);
 
-  /* ---------- 5. the Strike card and the aim say what you'd steal ---------- */
+  /* ---------- 5. the Strike card and the aim say what a hit costs them ---------- */
   setInterval(() => { if (!S) return;
     const k = document.getElementById('ck-strike'), sm = k?.querySelector('.cb-t small');
-    if (sm && S.phase === 'sky' && S.hitAmt) { const t = `Steal ${S.hitAmt} each`; if (sm.textContent !== t) { sm.textContent = t; k.setAttribute('aria-label', `Strike. Steal ${S.hitAmt} points from each player you hit. Key L.`); } }
+    if (sm && S.phase === 'sky' && S.hitAmt) { const t = `−${S.hitAmt} each`; if (sm.textContent !== t) { sm.textContent = t; k.setAttribute('aria-label', `Strike. Takes ${S.hitAmt} points off each player you hit. Key L.`); } }
   }, 60);
 
   /* ---------- 6. a strike that lands is a moment ---------- */
@@ -11439,22 +11439,16 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
       hitN.forEach(nm => { const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`); if (b) { b.classList.add('cstruck'); setTimeout(() => b.classList.remove('cstruck'), 520); } });
     }
     const k = !hits ? 'Blocked' : hits === 1 ? 'Direct hit' : hits === 2 ? 'Double hit' : hits === 3 ? 'Triple hit' : `${hits} hits`;
-    const sub = !hits ? `${blocked.length > 1 ? 'Their shields' : 'Their shield'} held` : blocked.length ? `${blocked.length} shielded` : `Stolen from ${hitN.length === 1 ? hitN[0] : hitN.length + ' players'}`;
+    const sub = !hits ? `${blocked.length > 1 ? 'Their shields' : 'Their shield'} held` : blocked.length ? `${blocked.length} shielded` : hitN.length === 1 ? hitN[0] : `${hitN.length} players hit`;
     const ban = document.createElement('div'); ban.className = 'celeb' + (hits ? '' : ' blk'); ban.setAttribute('role', 'status');
-    ban.innerHTML = `${hits ? `<span class="avs">${hitN.slice(0, 4).map(nm => avHTML(nm, '')).join('')}</span>` : ''}<span><span class="k">${k}</span><span class="sub">${sub}</span></span>${hits ? `<span class="gain">+0</span>` : ''}`;
+    ban.innerHTML = `${hits ? `<span class="avs">${hitN.slice(0, 4).map(nm => avHTML(nm, '')).join('')}</span>` : ''}<span><span class="k">${k}</span><span class="sub">${sub}</span></span>${hits ? `<span class="gain">−0</span>` : ''}`;
     setTimeout(() => {
-      G.appendChild(ban); announce?.(hits ? `${k}! You stole ${gain} points.` : `Blocked. ${sub}.`);
+      G.appendChild(ban); announce?.(hits ? `${k}! ${fmtP(gain)} taken off ${hitN.length === 1 ? hitN[0] : hitN.length + ' players'}.` : `Blocked. ${sub}.`);
       if (!hits) { setTimeout(() => ban.classList.add('out'), 2000); setTimeout(() => ban.remove(), 2450); return; }
       sfx.fanfare(hits);
-      /* the points count up, then fly to your score */
+      /* the damage counts up (it comes off them; it does not come to you) */
       const g = ban.querySelector('.gain'), steps = P.rm ? 1 : 14;
-      for (let i = 1; i <= steps; i++) setTimeout(() => { g.textContent = '+' + fmtP(Math.round(gain * i / steps)); if (i < steps) sfx.tick(i); }, 260 + i * 45);
-      setTimeout(() => {
-        const sc = document.querySelector('#mypos .mysc'); if (!sc || P.rm) return;
-        const a = toG(g.getBoundingClientRect()), b = toG(sc.getBoundingClientRect()), f = document.createElement('span'); f.className = 'cfly'; f.textContent = g.textContent; G.appendChild(f);
-        f.animate([{ transform: `translate(${a.x}px,${a.y}px) translate(-50%,-50%) scale(1)`, opacity: 1 }, { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 40}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: .5 }, { transform: `translate(${b.x}px,${b.y}px) translate(-50%,-50%) scale(.5)`, opacity: .2 }], { duration: 650, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' })
-          .onfinish = () => { f.remove(); sfx.coin(); sc.classList.remove('cgain'); void sc.offsetWidth; sc.classList.add('cgain'); setTimeout(() => sc.classList.remove('cgain'), 800); };
-      }, 1300);
+      for (let i = 1; i <= steps; i++) setTimeout(() => { g.textContent = '−' + fmtP(Math.round(gain * i / steps)); if (i < steps) sfx.tick(i); }, 260 + i * 45);
       setTimeout(() => ban.classList.add('out'), 2900); setTimeout(() => ban.remove(), 3350);
     }, P.rm ? 0 : 360);
   }
@@ -11465,7 +11459,7 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
 </script>
 
 <style>
-/* ===== Meter pass (2026-11-13): the strike meter is three slim bars with what each one steals written on it.
+/* ===== Meter pass (2026-11-13): the strike meter is three slim bars with what each one takes off a player, written on it.
    One line under it says what the numbers mean and when the battle comes. The radar is retired ===== */
 #qradar{display:none!important}
 html body.st2.st2.st2.st2 div#st2hud{top:14px;left:18px;align-items:flex-start}
@@ -11496,7 +11490,7 @@ html body.st2.st2.st2.st2 div#st2hud .fill i[data-z].on.ignite{animation:cellIgn
 </style>
 <script>
 (() => {
-  /* each bar carries what it steals per hit (100 / 300 / 500; 300 / 500 in sets of 2) */
+  /* each bar carries what it takes off each player hit (100 / 300 / 500; 300 / 500 in sets of 2) */
   setInterval(() => { const cs = document.querySelectorAll('#st2hud .fill i'); if (!cs.length) return; const z = ZONES();
     cs.forEach((c, i) => { const v = String(z[i] ?? ''); if (c.dataset.v !== v) c.dataset.v = v; });
     const m = document.querySelector('#st2hud .mbat'); if (m && !m.hidden && !m.dataset.pre) m.dataset.pre = 1; }, 200);
@@ -11738,10 +11732,10 @@ html body.st2 #st2hud .fill i.rbf{animation:rbFlash .42s ease-out}
   function declare() {
     const right = Math.max(0, Math.min(ROUND, S.tierRight ?? 0)), amt = S.hitAmt || 0, t = right >= ROUND ? 3 : right === 0 ? 0 : right >= 2 ? 2 : 1;
     const el = document.createElement('div'); el.className = 'pwup t' + t; el.setAttribute('role', 'status');
-    el.innerHTML = amt ? `<span class="k">${WORD[t]}</span><b>Steal ${fmtP(amt)} <small>each</small></b>` : `<span class="k">${WORD[0]}</span><b>Shield only</b>`;
+    el.innerHTML = amt ? `<span class="k">${WORD[t]}</span><b>−${fmtP(amt)} <small>each</small></b>` : `<span class="k">${WORD[0]}</span><b>Shield only</b>`;
     G_.appendChild(el); G_.classList.add('powerup');
     if (!P.rm) { const w = document.createElement('i'); w.className = 'pwave' + (amt ? '' : ' c'); G_.appendChild(w); setTimeout(() => w.remove(), 800); }
-    announce?.(amt ? `${WORD[t]}. Your strike steals ${amt} from each player it hits.` : 'No charge. Shield only.');
+    announce?.(amt ? `${WORD[t]}. Your strike takes ${amt} off each player it hits.` : 'No charge. Shield only.');
     if (amt) { const ch = t === 3 ? [523.3, 659.3, 784, 1046.5, 1318.5] : t === 2 ? [523.3, 659.3, 784, 1046.5] : [523.3, 659.3, 784];
       ch.forEach((f, i) => { tn(f, { t: i * .065, d: .6, v: .1 }); tn(f * 2, { t: i * .065, d: .3, v: .025, type: 'sine' }); });
       if (t === 3) { tn(1046.5, { t: .4, d: 1.1, v: .09 }); tn(1568, { t: .4, d: 1.1, v: .07 }); }
