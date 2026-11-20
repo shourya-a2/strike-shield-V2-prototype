@@ -1557,9 +1557,923 @@ Team feedback after playing: not drawn in (no world set-up, no reason to answer)
 - **Four attempts now rejected** on "why do I answer questions": a text banner per set; the battlefield tilted below the cockpit glass; a cockpit cannon you charge; a rival you drain as you answer. Worth treating as a design problem to settle away from the prototype before building a fifth.
 
 - **Shields are visible once you aim, not before.** While you answer, a classmate's shield is hidden. The moment you pick Strike, every shielded land shows a pale dome with a shield emblem. A shielded land inside the blast turns blue rather than red and reads "Blocked", and it no longer counts toward the total the aim promises (before, it showed "−500" for a hit that could never land). Why: the designer wants the choice of where to fire to be informed, while answering stays blind.
+  **Reversed on 2026-11-17:** aiming is blind again. Seeing the domes turned the hunt into a sum — fire where the shields are not — and gave away a defender's one secret. Every land in the blast now previews the same way, and a shield only shows itself when the strike lands, as "BLOCKED · THEIR SHIELD HELD". The shield is a bet the defender makes, so the striker should not get to see it.
 
 - **The correct-answer sound.** It still read as a miss, and the cue itself was not the cause: a right answer gains 600, which usually passes someone in the rankings, which played `passed.ogg` — a one-second sample landing on top of the cue and finishing after it. That sample is replaced by two quick rising notes from the same synth, timed to sit under the answer cue. The correct cue itself is now a four-note major arpeggio with the last note held (it was two bell notes), climbing a tone for each cell of the meter.
 
 - **The launch is the round's high point.** The designer's main note: the cockpit-to-arena transition should be the emotional highlight, so answers feel like preparation for something. Before, it was ~4.2 s of which the middle ~2 s was an almost empty radar sweep, and nothing in it referred to what you had just done. Now three beats, all scaled by how many you got right: (1) a readback — the cockpit dims, your meter bars flash back one at a time with rising notes while the engines spin up; (2) the punch — the cockpit rushes past the camera with streaks and a whoosh; (3) the declaration — the battlefield opens and a title card states what you bring ("MAX POWER · STEAL 500 EACH" in gold at 3 of 3, down to a muted blue "NO CHARGE · SHIELD ONLY" at none), with its own chord, before the cards rise. The first turn's scan was cut from 2.45 s to 1.68 s to take the dead time out of the middle.
 
 - **Reverted: a strike no longer steals.** It takes points off every player it hits and gives the striker nothing, as in the live game (yours and classmates' alike). The celebration now counts up the damage done in red ("Triple hit · 3 players hit · −1,500") instead of counting points into your score, and nothing flies into your points. Wording follows: the Strike card reads "−300 each", the meter line "Damage per hit · Battle in 2", the launch declaration "MAX POWER · −500 EACH".
+
+- **The meter is a path, not a value.** No numbers on it: your laser at one end, a dot for each question in the set, the battle at the other. A right answer lights its dot green and the energy runs on; a wrong one lights it red; the dot you are answering for pulses; when the set is done the last line turns gold and the battle icon glows. Why: numbers on the meter were asked for earlier to make its value clear, and read as clutter once the value appears on the Strike card and in the launch. The path shows where you are in the set and how it has gone, which is what the HUD is for.
+
+- **The end of the track** is a shield with a bolt on it, the choice you arrive at, rather than a crosshair (which read as "aim", not "the battle ahead"). Crossed swords, a planet and two ships were tried at 19px and were harder to read.
+
+- **The track, in the game's blues.** Green-for-right and red-for-wrong read as a quiz marking scheme rather than energy, so the path is now cyan: a right answer lights its dot and carries the energy on, a wrong one leaves the dot dark and the line to the next dot broken. The end badge is a ringed planet (the battlefield you fly to); a shield-with-bolt was tried first and read as the Shield action, and a crosshair before that read as "aim".
+
+- **The mission intro is the three rules, demonstrated.** It still opens on the fleet, but the three lines are now what the game is made of — "Answer right to charge your strike", "Strike and they lose points", "Shield to keep yours" — and each one is played out on the fleet behind it rather than only stated: a charge rail under your ship fills cell by cell and turns gold; two beams go out and those two ships lose a ring's worth of land with a "−500" each; a shield dome closes over you and an incoming beam splashes off it. It was three lines of world-building before ("Your class is a fleet / Every ship holds land / Biggest land wins"), which set the scene but not the loop. Skip still ends it instantly and nothing carries on behind it.
+  The middle line reads "Strike and they lose points", not "take their points": a strike takes points off whoever it hits and gives the striker nothing, so "take" would promise a steal the game does not do.
+
+- **A hand-off beat between the intro and the first question.** The three rules used to end and the cockpit appeared, which read as a cut. Now a fourth beat closes the intro: the rest of the fleet fades, your ship comes at the camera, the charge rail under it empties and waits, and the line reads "Get ready to charge your ship" — the same words as the first rule, now addressed to you. It holds 1.6 s and crossfades into the question. Skip still cuts the whole thing.
+
+- **Right and wrong live on the dots, the path stays blue.** The dots are green for a right answer and red for a wrong one again; the line between them is cyan the whole way and no longer breaks after a wrong answer. Why this split: the earlier all-blue version lost the at-a-glance read of how the set went, and the earlier green/red line made the whole meter look like marking. The dot is the verdict, the line is the energy. The last line into the planet stays gold.
+
+- **The track is a charge bar in a capsule.** Two attempts preceded it: stripping the line and the planet out entirely (the designer's note was that the track felt like too many things — but the bar turned out to be the part that made it readable), then bolts in place of the round dots (too small to see against the cockpit). What landed, from a reference the designer brought: a dark pill holding the dots, its rim lighting as the set fills — dim cyan empty, a cyan-to-gold gradient part-way, solid gold when done — and the destination held in a socket on the end of the bar, the way a charge meter holds its prize. The dots are round again and keep their green/red.
+
+- **The Strike card says what its number is.** It read "−300 each", which the designer saw at the moment of choosing and could not place. It now reads "Takes 300 from each hit", in the same shape as the Shield card's "Blocks the next strike".
+
+- **One bolt on the HUD, at the end of the bar.** The ringed planet in the socket did not read as the battlefield, and a bolt at the head of the bar did not say what it was for. Now the bar runs from your ship, through the dots, into a bolt in the socket — the strike the dots are charging, grey while the bar is empty and gold when the set is done. The head of the bar is your ship again, so the bolt appears once, at the point where it means something.
+
+- **Pacing pass: nothing changes state in a cut.** Timed the loop junction by junction and fixed the ones that were swaps rather than transitions. The biggest: inside a set, the next question's text replaced the last one's on the spot while only the answer tiles faded — the card now leaves upward (260 ms) and the next rises into its place (440 ms), so a question is handed over rather than substituted. Leaving the battlefield for the next question: the arena fade went 280 → 380 ms with a softer curve, and the question's rise 400 → 520 ms. The HUD eases slower too: the dots and the line 300 → 420 ms, the capsule rim 450 → 600 ms, the bolt in the socket 350 → 500 ms. Question to question now takes about 1.2 s end to end (was about 0.9 s). The launch beats were left alone — they were tuned already and read as a build, not a cut.
+
+- **Nothing announces your charge before you choose.** The title card on arrival ("CHARGED · −300 EACH", "MAX POWER · −500 EACH") and the power badge pinned to the Strike card are both gone. They said the same thing as the Strike card's own line ("Takes 300 from each hit"), one screen earlier and in more words. The arrival chord stays, so the moment still has its beat. The "Shield only" badge stays, because when you got none right it is the reason the Strike card is dead.
+
+- **The aiming field is stripped to what you aim with.** One square round the blast — the dashed square that rotated behind it is gone — and the plus grid and the radar sweep that turned under everything are both off while you aim. What is left is ships, names and the one square, so finding the friend you want to hit is a matter of reading the field, not reading through it.
+
+- **A turn clock, so a turn cannot stall.** The choice gets 10 seconds and the aim gets 12, each on its own bar at the top of the screen: cyan, amber under 6 seconds, red and ticking under 3. Out of time while choosing raises your Shield; out of time while aiming fires where you are pointing, or, if you are pointing at nothing, ends the turn. Why two clocks rather than one: a single turn budget punishes a slow chooser twice, and the clock restarting when you pick Strike is itself a signal that the hunt has begun.
+
+- **A land and a blast are drawn differently now.** They were both a thin ring in a similar colour, so the square the strike covers and the circles the players hold read as the same kind of thing. A land is now a thin dotted circle at all times — a boundary rather than an object, which is also what makes it worth watching when it shrinks after a hit. The blast is a solid pink box, the one hard-edged shape on the field. A land that would be hit is a solid red circle. Three things, three treatments: dotted circle, solid box, solid red circle (a dashed box was tried first and still read as another ring).
+
+- **The question count is of the set, and it stops shouting.** It read "1/12" in a magenta-outlined chip above the question, which pulled the eye before the question did. It now reads 1/3, 2/3, 3/3 and starts again with each set, in a mild yellow at normal weight with a hairline edge. The count that matters to a student is how far they are from their turn, not how far through the quiz.
+
+- **Neither clock is on screen by default** (choosing joined firing on 2026-11-17). Both halves of a turn run quiet for 20 seconds; the clock only appears for the last 10, as a warning rather than a stopwatch, and the turn still resolves itself at the end — Shield if you never chose, a shot where you are pointing if you were aiming. A countdown running on every turn makes the whole game feel timed, which is not what it is.
+- **The firing clock waits until you have been hunting.** A visible countdown on every aim rushes the one decision in the game worth taking time over. It now stays hidden for the first 20 seconds; after that the clock appears with 10 on it and says so out loud, and firing still happens automatically at the end. The designer asked whether two minutes was the right threshold: no — a turn is one student with a class watching, and two minutes of hunting stalls everyone, so 20 seconds of quiet plus a 10-second warning keeps the round moving while leaving the hunt unhurried. The 10-second clock on the Shield-or-Strike choice stays visible, because that choice is quick by nature and the clock is what keeps it quick.
+
+- **The dotted ring is drawn, not bordered.** A CSS dotted border packs its dots tight and ties their size to the stroke, which read as a dense crust rather than a boundary. Each land now carries a one-circle SVG with a 1.4 px stroke, a 0.5/11 dash and round caps, using non-scaling-stroke — so the dots stay the same size and the same distance apart on a large land and a small one, and the ring still contracts smoothly when a strike takes points off. The lands that mean something — yours, the leader's, one that was just struck, one inside the blast — keep a solid drawn line instead, so a solid ring always means "pay attention to this one".
+
+- **The set counter is opaque.** The question card's transmission lines were reading straight through the chip's translucent fill. It is a solid navy pill now with a hairline yellow edge and mild yellow text.
+
+- **The blast box is a finer line.** 3 px to 2 px, with its glow pulled back: at full strength it was the loudest thing on a field whose whole point is reading other people's ships.
+
+- **A land never loses its circle.** Being targeted used to swap the dotted ring for a solid red one, and a land's size is how a student reads who is big — so the thing they were judging disappeared at the moment they were judging it. The dots stay in every state now; on a land you would hit they turn red, thicker and a little closer together. The solid-line treatment is kept for lands that are about identity rather than size (yours, the leader's).
+
+- **The meter is a battery, not a path.** The dots and the line connecting them are gone. The capsule now holds one chunky cell per question, filling left to right: cyan for a right answer, gold for the cell that completes the charge, a dim red for a question that was missed (spent, no charge), and a faint pulse on the cell you are answering for. The head of the meter is the strike bolt again, the same bolt as on the Strike card, so a student can see what the meter is charging. Built from a reference the designer brought. The socket and its destination icon are gone with the path; the launch already says the battle is next.
+
+- **The bolt and the battery are one body.** They were two shapes side by side, with different rim colours, so the badge read as a separate button rather than the head of the meter. The bolt's circle now bulges out of the left end of the capsule, both share one blue rim, and the frame no longer changes colour as you charge — the cells do that, and a full charge adds a gold glow around the whole piece. From the designer's reference.
+
+- **The meter is built to the Figma frame** (Game consistency, node 212:1129). Drawn rather than boxed: one glowing cyan outline running from the circle that holds the strike bolt, along the bar, to a cut-away right end. The two rails inside the top and bottom edges were dropped — at HUD size they read as clutter rather than detail — and every corner of the frame is turned through an arc, so the cut end is a tilted edge rather than an arrow point. The cells are skewed parallelograms — cyan, cyan, gold — on the reference's own colours (#19ECF8→#00C4DD, #FFD819→#FF8D01, frame #0A96CD on #041537). The frame is an SVG path redrawn whenever the bar's width changes, so a two-question set keeps the same chamfer rather than stretching it, and a full charge glows along the outline instead of around its box. The bolt in the circle is the Strike card's bolt, so the meter names what it is charging.
+
+- **A second meter to choose from, switchable in Prototype controls → Strike meter.** *Cells* is the Figma frame: one cell per question, the set written out, so you can see which question you missed. *Battery* is the alternative the designer asked to explore: no shell, just the bolt and one charge bar whose level **is** the damage — 20% at one right (100), 60% at two (300), full and gold at three (500) — with faint ticks at those two levels and a shimmer running through the fill. The question-by-question record is traded for a single quantity you read at a glance. The choice is saved, so a reload keeps it; once one is locked in the other comes out.
+
+- **The two HUD corners line up.** The meter and the rank chip sat at different heights and the chip floated 174 px short of the right edge against the meter's 18 px on the left. Both now start at the same top, stand the same height, and mirror each other's margin. The word "Points" is gone from the chip — the star already says it.
+
+- **The battery is locked in; the cells meter is gone.** Not hidden — the path/dots block, the capsule pass, the three-cell pass, the "one piece" pass and the Figma frame's cell styling were all removed, along with the Prototype controls toggle. What is left is the bolt badge, the charge bar, and the bar's level as the damage.
+
+- **The glass cockpit is in** (assets/spacetime/cockpit-glass.png, the designer's art, same 1793x877 frame as the neon one so it drops straight in). It is the default; Prototype controls → Cockpit switches back to Neon. It changes what the bottom of the screen has to do: the art carries a console with a radar panel at the bottom centre, and the four answer tiles cover it completely.
+
+- **Geometric UI: the screen in the cockpit's own colours.** With the glass cockpit in, the question card and answer tiles were still blue-on-navy from the old art — they sat on the cockpit instead of in it. The theme is variable-driven, so this is a palette swap rather than a patch: the card edge takes the console's cyan (#15C6E8), the glass inside takes its teal (#062C40 → #03182 6), and the accent that used to be magenta becomes the dashboard's amber. Right and wrong keep green and red, which are meaning, not decoration. The card fills had to move through `--cf1`/`--cf2` (the scanline layer that draws them beat a direct override on specificity) — worth knowing before restyling anything else here. It is now one style rather than two switches: **Geometric teal** in Prototype controls → Style, which carries the glass cockpit and this palette together (the separate Cockpit and UI toggles are gone — a cockpit without its matching UI was never a state worth looking at). It is the style the prototype opens in; Spacetime, Spacetime v2, Neon Cosmic and the previous Cockpit are still in the list.
+
+- **The class projector view is out of the controls.** It was a teacher-screen concept (the whole class sky at 1920x1080) reachable from Prototype controls → View, and it is not part of what is being designed here. The View control, its restore line and its listener are removed, so nothing can open it; the `proj*` functions and the `.pj` styles are still in the file, now unreachable, and can be deleted outright when the file is next cleaned up.
+
+- **Geometric blue**, a second style on the same frame (assets/spacetime/cockpit-geo-blue.png, the designer's art, same 1793x877). Identical geometry and behaviour to Geometric teal — only the cockpit art and the palette differ: the card edge takes this art's brighter cyan (#4FD4FF), the glass its deeper blue (#063056), and the amber strips stay. Both sit in Prototype controls → Style, so they can be compared on the same screen without anything else moving.
+
+- **Geometric blue is glass now, the way the cockpit is.** The art is sheets of tinted glass: every sheet carries a bright thin edge and the light catches one corner. The UI was opaque plastic against it. The glass look is made from colour and light only — a cyan lit edge, a facet of light across the top-left, a soft top sheen, and no scanlines (the other styles' fine horizontal lines are off here: the glass is plain) — while the containers keep their stock rounded rectangle and their stock two-layer outline, because the real thing pulls those from existing components.
+  **A first pass went too far and was pulled back:** it drew its own chamfered panes with an SVG outline and made them see-through. That changed the component's shape, and the cockpit read straight through the words. The shapes are the stock ones again and the card fills are opaque; only the chips, the clock, the meter and the two action cards stay see-through, because nothing has to be read through those. A tile that was not the answer is dimmed by colour rather than by fading the card, for the same reason — fading it put the cockpit behind its words.
+
+- **Five cockpit frames, switchable** (Prototype controls → Cockpit): Glass teal, Glass blue, Bright blue, Deep glass, Magenta, plus the older Neon. All the designer's art, all on the same 1793x877 canvas, so they drop in without any layout change. "Match style" is the default and leaves the choice to the Style, which is what the two Geometric styles set.
+  Two of the files arrived flattened onto black. Rather than keying out every dark pixel — which would have eaten the art's own dark facets — the black is removed by flooding inward from the edges, so only the open window and the outside go transparent and the cockpit keeps its shadows; the last stretch is faded by its own brightness so the cut has no hard edge. Source files: `cockpit-glass.png`, `cockpit-geo-blue.png`, `cockpit-geo-bright.png`, `cockpit-geo-deep.png`, `cockpit-geo-magenta.png`.
+
+- **A sixth frame: Slim cyan** (`cockpit-geo-slim.png`), the thinnest of the set — narrow pillars, a small dash, and much more of the sky left open. Prototype controls → Cockpit.
+
+- **Geometric neon**, a third style built from the designer's reference image (a neon arcade space shooter). Geometric blue's construction — the same glass cards, battery, aligned corners and opaque-behind-text rule — with the reference's palette instead of its own. The point of the reference is that it is **not** monochrome: its energy comes from two colours in opposition, cyan for the interface and magenta for anything that acts or threatens, with gold reserved for "full" or "worth points", over a deep purple-black whose colour sits in the sky rather than in the chrome. Geometric teal and Geometric blue are each one hue everywhere, which is why they read calm and a little corporate beside it.
+  What changed: the ground goes purple-black, the card edge runs cyan into violet, the glass is purple, the sky gets magenta and violet washes (st2 disables the sky's overlay layer, so it has to be asked back), and magenta takes over the Strike card, the blast box and a targeted land, which were an unrelated red-orange before. The frame is the magenta one, unfiltered: hue-rotating the blue frame to violet turned its amber strips green, and amber is the one colour this palette reserves.
+
+- **Three styles dropped: Spacetime v2 (teal), Neon Cosmic and Geometric neon.** The switch now offers Geometric teal, Geometric blue, Spacetime and the previous Cockpit. Geometric neon was one self-contained block and was deleted outright; the other two are spread through the file as `body.st2.teal` and `body.cosmic` rules, so their classes are simply never applied again — inert, and safe to strip whole in a cleanup. A saved choice of a dropped style falls back to Geometric teal.
+
+- **New ships in the geometric styles.** Geometric blue flies the designer's cyan icon (`ship-geo.svg`); Geometric teal flies the pink one cut from the designer's ship sheet (`ship-geo-pink.png`). One drawing for the whole class, nose to the right so the existing heading rotation still aims it; yours is the same ship turned gold, so the shape stays one family and only colour says which is you. The ships are drawn bigger in their circles than the old sprite, because both drawings include their own thrust flame in the canvas.
+  Cutting the pink one took three wrong turns worth recording: the sheet looks white-backed in a chat window but the stored file is **black-backed**, so a white key produced holes where the flame and the white outlines were. Keyed off black (alpha rising with brightness) it comes out clean, and the sheet's loose colour flecks are dropped by keeping only the one bright shape the ship is connected to.
+
+- **Spacetime glass**, a fourth style, built to the look the designer has been chasing (Lovers in a Dangerous Spacetime). Earlier attempts kept missing it because they were dark panels with a thin rim; that game's language is the opposite. Five rules, and each one is something the other styles break:
+  1. **No texture, no detail.** One flat fill and one thick outline. No scanlines, no facets, no inner gradients.
+  2. **Colour belongs to the thing.** Each answer carries its own hue — magenta, cyan, yellow, violet — the way each station in that game has its own, which also gives a student a second way to tell the four apart.
+  3. **The glow is wide and soft**, never a hairline.
+  4. **Forms are round**: capsules and generous radii, no chamfers.
+  5. **Near-black ground**, so saturated colour is the brightest thing on the screen.
+  The cockpit frame is hidden in this style. Tinting it to fit was tried first and only made it fight the cards; the reference is a full-bleed scene, and the sky carries the colour instead. Prototype controls → Cockpit still puts a frame back for comparison.
+  **Removed on 2026-11-17.** The five rules above are the part worth keeping; they describe what that look is made of, and any future attempt should start from them rather than from another palette tweak.
+
+- **A fleet of six ships.** Cut from the designer's vector sheet (`ship-n1..n6.png`), which has a transparent ground, so each ship carries its own neon colour and glow and needs no tinting — the per-player hue filters are gone with them. A classmate's ship is chosen by their place in the class, so it stays the same ship all game; yours is the gold one, which is how the rest of the screen already says "you". All of them point right, so the heading rotation still aims them.
+  Worth noting against the earlier attempt: the same artwork arrived as a flattened image first and took three passes of keying to cut one ship badly. From the vector file it took one pass to cut all six cleanly, and a second vector file with the ships separated gave the final, brighter cut. `ship-geo.svg` and `ship-geo-pink.png` are now unused.
+
+- **Spacetime flies the fleet, and never turns.** (First version of this did nothing at all: it was scoped to `body.lids`, and the Style switch gives Spacetime the plain `st2` class — the `lids` class belongs to a style retired long ago and is removed on every change. Scoped `st2:not(.geoui)` it works. Worth knowing before writing any rule for this style.) The six ships are in this style too, but flown differently: every ship faces the way it is drawn, as a side-on arcade fleet does, instead of swinging to its heading. The sense of travel comes from the drift itself — each ship rides a slow swell of its own, at its own rate, so the fleet never pulses as one — and from the engine, which burns behind each ship in that ship's own colour and never quite holds steady. A still ship still reads as a moving one.
+
+- **A seventh cockpit frame: Amber** (`cockpit-geo-amber.png`), the designer's orange one, in Prototype controls → Cockpit.
+
+- **The blast hits what the square covers, and nothing else.** Two rules were making that untrue at once. The blast caught anyone whose circle came within 55% of its radius of a lit square, so a ship clearly outside the box was hit; and it tested each player's *home* square rather than where their ship actually is, which drifts as the fleet moves. Both are gone: a player is hit when their ship sits inside one of the squares the blast covers. The box is also drawn on the blast itself now — it used to be inset 6 px from it, which cost another half-ship of honesty. Checked by aiming and reading both sides: nothing marked outside the box, nothing inside the box left unmarked.
+
+- **Shield and Strike are two buttons on the dash.** They were the last thing on screen still drawn in the old painted-card style, tilted and illustrated. Now: flat console buttons, an icon, a label, a cyan rim for Shield and a red one for Strike. The number is gone from the Strike button — instead it **wears the charge**, one cell per question in the set, lit by how many you got right, going gold at full. A student sees the size of their hit rather than reading it. With no charge the button dims and falls back to its plain line.
+
+- **A class of 20, and circles that differ.** The roster was already 20; what was flat was the circle — every land was drawn at the same fixed radius regardless of points. It now grows with points the way the land does, so a glance at the field says who is big, and the class starts uneven (each classmate opens on a different score) so the sizes are there to look at from the first turn. That last part is a prototype thing; the live game starts everyone at zero.
+
+- **The engine glow is the ship's own flame, lit.** The first version added a separate plume element behind each ship, which could not stay aligned to six differently shaped ships and read as a smudge floating beside them. Now the glow is a coloured drop-shadow on the ship itself, in that ship's colour, breathing in and out — aligned by construction.
+
+- **The fleet no longer flies in formation.** Every ship faced right, which read as a queue. They still never rotate; instead each one is mirrored to face the way it is drifting. The drift's own heading variable never reaches the element, so the direction is read from the ship's movement between frames, with a threshold so nothing flickers.
+
+- **Ships and names you can pick out.** A student hunting for their friend had to read 13 px labels on small ships. The ships are drawn larger against their circle and the name tags are bigger with a solid plate behind them. No new feature for finding people — just making the ones already there legible.
+
+- **The drift reads as travel now, not twitch.** The wander nudged every ship's heading by a random amount every frame, turned hard away from neighbours and the edges, and resolved overlaps by moving ships outright — four sources of jitter at once. Now a ship holds a heading for three to five seconds and eases on to the next, the edges and neighbours push it in proportion to how close it is (so it leans away long before it would arrive), and overlaps are relaxed a fraction at a time. Measured on six ships over ten seconds: the mean heading change per quarter-second went from **19.7° to 9.0°**, and sharp turns from 67 in 204 samples to 18 in 200. The mirror that turns a ship to face its drift is eased over 0.35 s rather than snapping.
+
+- **The ship collection is four, and the class is flying one of them.** The crab and the magenta manta are out. Of the four that remain, every classmate currently flies the same one — the fish — to see whether a single shape in a single colour is easier to pick a friend out of than a mixed fleet; yours stays gold. The full four are in the file as `FLEET_ALL`, one line away from being restored.
+  A per-player hue filter had to go with them: it tinted each classmate's ship a different colour with `!important`, which beats both a plain rule and the engine-glow animation, so "one colour" was not one colour until it was answered at its own weight.
+
+- **An eighth cockpit frame: Violet** (`cockpit-geo-violet.png`), in Prototype controls → Cockpit.
+
+- **The battlefield reworked: the circle is the score, and it says so.** The circle was scaled against a fixed ceiling — the most points anyone could ever hold — with a floor of .3 of a square. A class spread 900 to 5,700 (six-fold) came out as circles 110 to 183 px across: a 1.5x spread for a 6x difference, which is why every player looked the same size. The scale is now read off the class itself, so last place is always small and first always big, about **three times across** (measured 39 px to 122 px, 3.13x), and it re-reads itself as scores move. The hit and spacing radius now uses the same number the circle is drawn with, so they can never disagree.
+
+- **The ship sits in its circle instead of filling it.** It was drawn at 0.85 of the circle's width, which left no ring at all and made every player look the same size whatever their score. The ship is now sized against the circle with room around it, so the circle reads as the thing that varies.
+
+- **Floating, not turning on the spot.** Ships hold a heading for five to nine seconds (was three to five) at a slower pace, and the mirror that flipped them to face their drift is gone — a ship is given a facing when it appears and keeps it. The flip was what read as "turning left and right"; half the class faces each way, so the field still has variety without anything swinging.
+
+- **The fleet keeps clear of the furniture.** The drift bounds were tight enough that ships slid under the meter, the rank chip and the two buttons and got clipped. The margins now account for them.
+
+- **One ship for the class: the designer's icon.** The painted fleet is kept in the file as `FLEET_ALL` (four ships after the crab and the magenta manta were dropped); for now everyone flies `ship-geo.svg` in one colour, with yours the same drawing in gold, to test whether a single shape is quicker to navigate than a mixed fleet. The icon carries a long thrust flame and some air in its artboard, so it is drawn larger in the circle than the painted ships were to read at the same size.
+
+- **Shield and Strike are keys on a console, and the console had to be built.** They were two flat boxes laid over the cockpit. The art's own dash could not hold them: the frame renders 1721 px wide and 828 px tall against a 657 px screen, so the two plates either side of its radar sit roughly 130 px below the bottom edge and are never seen — measuring that was the thing that unblocked this. So the console is continued in the page: a raked plate across the foot of the screen that takes its lit edge from whichever cockpit frame is on, with the two keys set into it — lit top face, side wall, and 5 px of travel when pressed, including when the game presses one for you. The labels are counter-rotated so they read straight while the caps stay raked; flat text on a raked cap reads as a sticker. The fleet's lower bound was raised by the console's height, so ships no longer drift behind it and get cut in half.
+
+- **The console, built to the reference: Shield recessed, Strike proud, radar between them.** The raked-keycap pass before this one never actually took — an earlier rule set `transform:none` on both buttons at a higher weight, so the caps stayed flat, and the only hover left standing was the old card rule, which flattened the rake, jumped the button 14 px and scaled it 1.06. That was the bad hover. Both are answered at the same weight now, and the whole console is drawn flat-on instead: a bevelled plate across the foot of the screen in the frame's own colour, Shield set *into* its bezel in cyan, Strike standing *out* of the plate in amber with a magenta edge and its three charge cells under the label, and a radar bay in the middle tying the two together. Hover lights the glass and the rim without moving anything but a pixel; pressing takes the key down 5 px and darkens the glass; firing lights the rim and pulses the icon once.
+  Three things had to be measured rather than guessed. The art's own dash is painted on `.st2pit`, which is a **sibling of the arena**, so nothing inside the arena can ever cover it — its lower band is clipped away instead. `#ck` is a stacking context at z-index 8, so the plate's z-index only ever meant anything inside it. And an older rule clears `background-image` on `:hover`, which stripped each panel's body gradient and left it looking bleached; both gradients are restated on hover.
+
+- **Being hit is felt at the edge of the screen.** A strike on you already shook the room and flashed the middle of the view. A red gradient now also rises from all four edges of the screen and fades inward over about a second, lit by the same `.ouch` class the hit already sets — so it costs one element and no new game logic.
+
+- **First, second and third are named on the map, in fill rather than colour.** The circle says who is big but not in what order. The top three now carry a white chip above their circle: first wears a crown cut out of the chip's own ink, second is the same filled chip, third is the chip as an outline. No gold, silver or bronze — the mark survives on any cockpit frame and in any style. A chip would ride off the top of the screen for a ship drifting high, so it drops under the circle when there is no room above it.
+
+- **Hovering a ship is a lock, not a kill.** Aiming recoloured the ship under the cursor — pink-red in Spacetime, gold in Geometric — with `sepia + saturate + hue-rotate`, and ringed it in red. It read as a ship already shot. The ship keeps its own colour now and gains a white lock glow; the ring is white and tightens, and what the blast would take is marked the same way in a steadier pale blue. Red is kept for what a strike has actually done. (The first attempt at this missed: the element is `.st2ship`, not `.ship`.)
+
+- **The console keys are the designer's own artwork.** The two CSS-built panels are replaced by `btn-shield.svg` and `btn-strike.svg`, exported from the Game consistency file (node 254:1318) — each a raked slab with its icon, rim light and side wall already drawn, chamfered on the side that faces the radar. Everything the CSS build drew is switched off. The label rides the plate's own rake (`perspective` + `rotateX`), so it reads as printed on the face rather than floating over it; Strike's three charge cells sit under its label. Hover lights the slab and lifts it 3 px; pressing drops it 6 px, dims it slightly and flares the rim in the key's colour. The exported PNGs carried the Figma section's white background, so the SVG exports are used with their two background shapes stripped.
+
+## The keys lost their box, and the podium got louder
+
+**The frame around the buttons.** The drawn slabs still carried the CSS build's `:hover` and `:active`
+`box-shadow` — a 2px rim ring plus a solid 10px and 13px offset under the plate. On a CSS panel those were
+the bevel and the travel wall; on the artwork they drew a rectangular box around a slab that is not
+rectangular. The shadow is off in every state now (rest, hover, focus, press, and the fired `.go-*` state),
+and the lift, the brightness and the coloured glow carry the whole interaction.
+
+**First, second and third.** The chips were small white pills reading `#1`, `#2`, `#3` — the same shape and
+size as the player's own `#19` rank tag, so they read as rank numbers rather than places. The mark lands
+twice now and still uses no colour. The chip is bigger, says `1ST` / `2ND` / `3RD`, and steps down in fill:
+solid with a crown, solid with a two-step podium glyph, outline with a single step. The ship's own ring
+steps down with it — solid and heavy for first, long-dashed for second, fine-dashed for third — with a
+white wash inside the circle at three strengths. Either cue alone identifies the place; together they read
+across the field without looking at the chip.
+
+## Three strikes, three weights
+
+The meter already decided the damage — 100, 300 or 500 — and quietly scaled the blast radius, but everything
+else about firing was identical, so a lucky 100 landed with the same force as a perfect 500. Students had to
+read the number to know which one they had just thrown.
+
+The strike now steps in three, and the step is carried by the whole sequence rather than by one effect, so it
+is legible even when the damage tag is off screen or covered:
+
+| | charge and beam | shockwaves | radar | screen |
+|---|---|---|---|---|
+| **100** | small charge, thin beam at 80% | one soft ring, thin, short | small nudge, faint square flash | — |
+| **300** | the beam as drawn | two rings, medium weight | a clear punch and shake | — |
+| **500** | large charge, heavy beam, a muzzle flash off your own ship | three rings, the outer one wide and slow | a long quake, a hard white-hot square flash, a bloom over the hit | an amber flare around the edge of the screen |
+
+Two things worth knowing for the build. The middle step had to be written out in full rather than left as the
+baseline: an older rule had taken the radar's punch away altogether, so without an explicit `mid` the 300
+strike was landing softer than the 100. And the step is read from `S.hitAmt` at the moment the shot leaves,
+written to `data-strike` on the radar, so every rule is one attribute deep and nothing in the game logic moved.
+Reduced motion keeps the three damage values and drops the shards, the muzzle flash, the bloom and the flare.
+
+## The opening, retold
+
+Four things were wrong with it, and they were the same four thing in different clothes: it was telling rather
+than showing, and telling fast.
+
+**It ran at 2.4 seconds a line.** You read the words and missed the picture under them. Each beat now runs
+3.0–4.2 seconds, with a title card before and a hand-off after. The whole opening is about nineteen seconds,
+against nine and a half, and Skip is where it always was.
+
+**The ring was never explained**, though it is the entire scoreboard. There is a beat for it now — *Your ring
+is your points* — and the rings have stopped lying: each one's diameter is computed from that player's score
+rather than from a decorative sequence, every ring carries its number, and yours grows from 1,000 to 1,400
+while you watch. Every later beat then has somewhere to land: the strike shrinks a ring and drops a number,
+and the shield leaves both alone.
+
+**Strike and Shield were named but never shown.** The two console keys — the real artwork, not a stand-in —
+now rise from the bottom of the screen on their own beats and are pressed in front of you, the Strike key on
+the right and the Shield key on the left, exactly where they will be for the rest of the game. The strike
+beat presses Strike and takes 500 off two ships; the shield beat presses Shield, raises the dome, and lets an
+incoming beam break on it.
+
+**And it opened on a static field.** It opens on a title card now, with a light streak crossing the screen as
+it lands, letterbox bars closing in, and the fleet flying in underneath while the camera pushes slowly in for
+the whole nineteen seconds. The beam, the impact ring and the screen flash on the strike beat are drawn at the
+same weight as the game's own full-power strike, so the opening promises what the game delivers.
+
+Built as a replacement rather than a patch: the old opening held its beats and their timings in a closure, so
+there was no way in. It keeps the same overlay element and the same class names, so every style written for it
+before still applies.
+
+### Two corrections to it
+
+**It was still the retired fleet.** The opening was drawing the old painted ships — purple, pink, green, red —
+and a separate hero ship for you. The game has flown one ship for the whole class for a while now, with yours
+the same drawing in gold. The opening does that too, with the game's own hue shift rather than a lookalike.
+
+**And it asked you to read too much at once.** A number under all ten rings is ten things to read while a line
+of copy is also arriving. Two of them carry a number now — the largest ring and the smallest — and yours is
+the third, which is all it takes to say what the size means. The MISSION kicker is gone, the charge meter only
+appears on the beat that is about charging, only one key is on screen at a time, and the strike beat fires
+once at a ring whose number you can watch fall instead of twice at rings with no numbers at all. Nothing the
+beats teach was dropped; what went was the second copy of it.
+
+### And the keys came back out
+
+On top of the fleet, the rings, the numbers and the line of copy, two 300px console slabs rising from the
+bottom of the screen were the thing that tipped the opening into noise — they were the loudest object on a
+screen whose subject was somewhere else. They are gone. The strike and the shield are still shown, by the
+beam that lands and shrinks a ring and by the dome that turns an incoming one away, which is what those two
+beats were always for; the keys were a second telling of it. Students meet the real keys a few seconds later,
+in the cockpit, at full size and in their own context.
+
+### Energy pass
+
+The opening was correct and lifeless. Everything faded in, nothing overshot, nothing got hit, and the camera
+crept by 7% over nineteen seconds — which is the same as not moving. For a game played by ten-year-olds that
+is the wrong register. The fix was not more things on screen; it was that everything already on screen should
+arrive with force and answer when it is spoken about.
+
+**Type is read a word at a time.** Each line is split into words at run time and each word drops in on its own
+beat with an overshoot and a slight rotation, 55 ms apart. The emphasised phrase then takes a scale punch and
+a glow flare of its own. The title is split per letter and slams in from above at 2.1× scale, 50 ms apart,
+over a burst of gold rays, with a raked sliver of light crossing the screen as it lands. It is held for
+2.5 seconds now rather than 1.9, because the letters take a full second to arrive and a title you cannot
+finish reading is worse than no title.
+
+**Ships answer.** A ship pops when its ring is pinged, yours recoils when it fires, and the one you hit
+tumbles away from the blast. All three are spring curves, not eases.
+
+**The picture gets hit.** Three moments shake it — the title landing, the meter filling and the strike
+connecting — and every beat change gives the fleet a small scale kick, so the opening has a pulse rather than
+a sequence of dissolves. Sparks fly off anything struck, blocked or charged: warm off a hit, cool off a
+shield or a right answer. The rings and the dome snap on spring curves instead of easing, and the charge pips
+and the progress ticks pop as they land.
+
+Everything here is CSS keyframes on elements that already existed, plus a handful of 4px spark divs that are
+removed after 700 ms. Reduced motion keeps every word, letter and number and drops the slams, sparks, rays
+and shakes.
+
+### Clarity pass, from what the research actually says
+
+Two sources, read directly in the browser because the search tools were down. PlaytestQuest's *Teaching
+Mechanics Without Walls of Text* gives three laws: players learn what they **want** to do, not what you tell
+them, so motivation comes before the mechanic; they learn by doing **once**, safely; and they learn **the
+minimum needed for the next challenge**. Its other rule is the one this opening was breaking: *text is a
+label, not a lesson* — words name a thing, the picture teaches it. Nielsen Norman's *Onboarding Tutorials vs.
+Contextual Help* is blunter: up-front tutorials are push revelations — they interrupt, they are skipped, they
+are forgotten by the time the information is needed, and they do not improve task performance.
+
+Neither of those says "add more juice". They say: one thing at a time, motivation first, and get out of the
+way. The energy pass had put the juice **on top of the lesson** — a screen quake, a white flash and fourteen
+sparks were firing at the exact moment a student was meant to notice that one ring got smaller. That is why
+the strike read as distracting: it was the loudest event on screen and it was not what you were supposed to
+be looking at.
+
+**The goal comes first.** The opening line is *The biggest ring wins* instead of *Your ring is your points* —
+the same explanation, but stated as the thing you want, which is the motivation the three laws ask for and
+which every later beat then serves.
+
+**Lines are shorter.** *Answer right to charge up*, *Strike takes their points*, *Shield keeps yours*. Four
+words apiece: a label, not a lesson.
+
+**The words and the picture take turns.** Four words land in about 740 ms, so nothing is now demonstrated
+before 900 ms. Before this, the demonstration started while the line was still arriving and the two competed
+for the same second.
+
+**Composition does the pointing.** The ships a beat is about stay lit and the rest of the fleet falls back to
+20%. On the goal beat that is the biggest ring, the smallest and yours; on the strike beat, you and your
+target; on the shield beat, you and your attacker. One thing to look at.
+
+**The demonstrations are quiet.** No screen quake, no white flash, no spark storms during a lesson. The
+strike is one beam, one shock ring, one ship tumbling and one number falling from 1,500 to 1,000 — and
+because that is now the only thing moving, it reads at a glance. The energy stayed where nothing has to be
+read: the title slam, the camera kick between beats, and the fanfare at the hand-off.
+
+One bug found while checking this: the shock ring's glow was a `box-shadow`, which scales with the element,
+so at seven times its size the blur painted a pale rectangle hanging over the hit. The glow is drawn on the
+element now and the ring tops out at 5.6×.
+
+## The circle is the score. The ship is the ruler.
+
+The circle was the score, but the ship inside it was being sized from that same circle — `--td × .82` — so
+points were drawn twice in the same place. Two things were wrong with that.
+
+**With both growing together there is no fixed reference.** A bigger player reads as the camera moving
+closer, not as more points. The eye needs something of known size beside the thing that changes; if
+everything in the group scales at once, the difference stops being measurable and becomes a zoom.
+
+**And at the bottom of the class it broke outright.** Measured in a live game: last place was a 54px ship
+inside a 39px circle — the ship bursting out of the ring it is meant to sit inside, precisely where the ring
+matters most. The leader was a 128px ship in a 122px circle, the same fault at the other end.
+
+So the ship is one size for everyone — `.55` of a square, so it still scales with the board and with the
+viewport — and the circle carries the score alone. The circle's floor had to come up to hold it with air
+around it: last place is now `.80` of a square across and first place `1.52`.
+
+| | before | after |
+|---|---|---|
+| last place | 39px circle, 54px ship | 82px circle, 57px ship |
+| leader | 122px circle, 128px ship | 157px circle, 57px ship |
+
+Twice across is four times the area, and because the ship beside it never changes, that difference can be
+read rather than merely felt. The biggest circle is still narrower than the gap between two bases, so no two
+circles meet. Verified under both Geometric and Spacetime: 21 ships, one width.
+
+## The keys have drawn states
+
+Three states per key, from *Game consistency → Button states*. Until now the states were faked: one Default
+drawing with a CSS brightness filter, a coloured drop-shadow and a `translateY` on top. Each state is its own
+artwork now, and the difference is not subtle — the **Pressed** drawing has the side wall removed, which is
+what actually makes the slab sit down on the console, and the **Hover** drawing carries its own rim light and
+outer glow rather than a filter approximating one. No CSS tints or moves the key any more; only the label
+drops 9px with the face, because the face itself is 9px lower in the Pressed drawing.
+
+**Getting the assets out was the work.** Figma will not export these as SVG: one layer in each state blends
+in `overlay`, which forces a raster. And every PNG export — `download_assets`, `get_screenshot`, the design
+context preview — comes back with the board's white background baked in at full alpha, so there is no
+keying it out without wrecking the soft glow that is the whole point of the Hover state.
+
+What does work: `get_design_context` returns each state as a layer list — every layer's own SVG, its box in
+component coordinates, and the percentage insets that describe its glow bleed. Those layers are exported
+individually and they are clean. So each state is composed from them: download every layer SVG, place and
+scale it exactly as the component places it, namespace the ids so the gradients and filters of eleven layers
+cannot collide, carry the `overlay` layer through as `mix-blend-mode`, and wrap the lot in
+`isolation: isolate` so the blend stays inside the button. The Strike key is the Shield layout mirrored, so
+it is composed from the same geometry with a single horizontal flip and the lightning layers flipped back.
+
+The composer is kept at `tools/compose-figma-states.py` with the layer tables beside it, so the next time a
+state changes it is one run, not a hand rebuild.
+
+## A block is an event
+
+A strike you blocked was a small blue shield icon in the corner for two seconds. The same strike landing gave
+you a red screen, a crack, a shake and a number. The save had cost you a turn and kept 500 points, and it was
+the quieter of the two — which taught students that shielding is the boring choice.
+
+It is the louder one now, and it is built out of the one thing the moment is actually about: **the strike does
+not reach you.** A dome snaps up over your corner and the bolt breaks on it; two ricochet streaks fly off the
+screen where the strike went instead; the dome ripples twice, throws shards and fades, because it is spent;
+the attacker's badge takes the recoil; and the edge of the screen flares blue — the exact mirror of the red
+edge you get when a strike does land. One word, **BLOCKED**, stamps under the dome.
+
+Two decisions worth recording. The word is one word, not the text card that an earlier pass deliberately hid
+(`#inc` is still hidden and still feeds screen readers) — the objection then was a card of copy arriving while
+you are reading a question, and a single stamped word is not that. And the whole thing stays in the top-left
+corner and at the screen edge, never over the question card, so a student mid-answer is never interrupted;
+the dome and the word are pulled in from the very corner far enough to be seen, since the meter they protect
+is only 40px from the edge.
+
+It reads the same for the three other ways a strike can fail, with the word changed: ABSORBED, DEFLECTED,
+REBOUND. It hangs off the same signal the corner badge already listens to, so no game logic moved.
+
+### And it moved to the top centre
+
+An incoming strike docked under your meter, in the very corner, because that is where "you" are on the
+question screen. But the corner is where a student is least likely to be looking while they read a question
+and four answers, and it forced the dome and the word to be shoved in off the edge to be visible at all.
+
+Everything about a strike arriving is centred at the top now — the attacker's face and name, the shield or
+the number, the dome, the word and the shards — in the band above the question card, which is the one strip
+of the screen with nothing in it. The card, the 1/3 chip, the meter and the rank are all untouched, and
+nothing ever crosses the question or the answers.
+
+Two things came with the move. The badge's own exit animation flew it back to the old corner, so it is
+replaced with one that leaves from where it now stands. And the strike's zap line was drawn from the old
+dock to the meter, so it is redrawn from the new one — which is better anyway: the bolt now comes down the
+middle of the screen into your meter instead of travelling a few pixels inside the corner.
+
+A note for whoever edits this next: `G` is a top-level `const`, not a property of `window`, so a guard like
+`if (!window.G) return` never passes. That cost one pass here; `typeof G === 'undefined'` is the test.
+
+## The red is turned down
+
+Two layers were painting red at once on a hit: the edge gradient and an older full-screen vignette underneath
+it. Together they reached about a quarter of the way in from every side at nearly four-fifths opacity, which
+put red over the answer tiles — the one part of the screen a student is trying to read while it happens. The
+signal is the same at a little under half the strength and two thirds of the reach: the gradient is 40% alpha
+over 84px top and bottom and 112px left and right, and the vignette starts at 76% out instead of 62% and has
+lost half its weight. You still cannot miss that you were hit, and you can still read the answers while it
+fades. The blue block flare is left as it was: blue on a dark blue field already reads softer than red does.
+
+## The new cockpit frame
+
+The designer's neon glass cockpit replaces the frame the prototype was wearing. It brings its own console and
+its own radar screen, so the plate and the radar that were drawn in CSS for the old frame are switched off.
+
+Two things had to give way for it. The battlefield view pushed the old frame down and scaled it to 1.26 so
+that only its console band showed, with the band itself clipped away and redrawn; the new frame is a whole
+cockpit, so it sits at its own size and the battlefield plays inside it. That rule answers a seven-class
+selector, so this one is written at ten.
+
+And the keys had to come out of the arena. They live inside `.arena`, which is `z-index: 12`, and the frame
+is `.arena`'s sibling at 14 — so no z-index on a key could ever lift it in front of the frame, because the
+arena is a stacking context and the whole of it sits behind. The cockpit element is moved to be the frame's
+sibling instead, at exactly the same full-screen geometry, and given a z-index above it. Nothing in the file
+selects the cockpit through `.arena`, so the move is invisible to every other rule.
+
+### Two corrections
+
+**The notification sat too low.** It was centred just above the question card, which put it a few pixels off
+the card's own edge and crowded the 1/3 chip between them. It uses the header band now — the strip that holds
+the meter on the left and the rank on the right and nothing at all in the middle. The dome came down from
+184px to 132 to fit that band, and the word moved from above the dome to below it, landing in the gap between
+the header and the card.
+
+**And the new frame had quietly replaced every other cockpit.** The rules were scoped to `body.st2`, which is
+every cockpit in the prototype, so picking Glass teal or the older Neon in Prototype controls changed nothing.
+The new frame is a choice now — **Neon glass (new)** in that dropdown, and what *Match style* gives you — and
+every older frame is back, still wearing its own CSS console and radar. The scope is written twice for each
+rule: once for `.pit-glass2`, and once for "no cockpit has been picked", which is a nine-class `:not` chain.
+That chain is also what makes these rules outrank the seven-class battlefield transform they have to answer.
+
+## The style is locked to Geometric blue with the Glass blue cockpit
+
+Two changes. The two stored defaults become that pair, so any browser that has never run this prototype opens
+in it. And a one-time migration sets the pair in a browser that already has an older one saved, keyed on a
+flag so it happens on the next load and never again — after that both dropdowns work normally, so the style
+and the cockpit are still there to explore without the lock fighting you.
+
+To unlock: delete the block at the end of the file and put the two defaults back (`'geo'` for `sns-style6`,
+`'auto'` for `sns-pit2`). Nothing else was touched.
+
+**A bug found while checking this, worth knowing about.** The cockpit-scoping edit earlier today left a
+`<style>` open at the end of the file, and the browser then swallowed everything after it as CSS text — the
+whole lock script included, silently, with no console error. It only showed up because the lock was verified
+by reading `localStorage` back rather than by looking at the screen, which still looked plausible. Appends to
+this file now assert that `<style>`/`</style>` and `<script>`/`</script>` counts match before writing; they
+are 151 and 86 as of this change.
+
+## Four cockpits out of the list
+
+Bright blue, Amber, Magenta and Neon glass (new) are gone from the Cockpit dropdown. What remains is Match
+style, Glass teal, Glass blue, Deep glass, Slim cyan, Violet and Neon (older).
+
+A browser still holding one of the removed values falls through the list check and opens on Glass blue like
+everything else, so nobody lands on a cockpit that is no longer offered.
+
+The neon glass frame's artwork and rules stay in the file under `.pit-glass2`, which nothing selects any
+more — bringing it back is one option in the dropdown and one entry in `PITS`. It no longer claims "Match
+style" either, so that choice behaves exactly as it did before it was added.
+
+**A mistake made and undone here, recorded because it was nearly expensive.** Trimming those rules left a
+selector list ending in a comma with its `{` on the deleted line, and the tidy-up for that was a regular
+expression run over the whole 1.1MB file. It matched inside JavaScript as well as CSS — every `,` before a
+`{` on the next line, which is ordinary formatting in function arguments and object literals — and left the
+file throwing syntax errors from a dozen places. Restored from the backup taken before the edit and redone as
+exact string replacements against the one block. The lesson is narrow and worth keeping: in a file this size,
+never run a pattern across the whole of it to fix something local.
+
+## The slam card
+
+A full-screen title card on the beat your strike lands, built to the designer's spec: a radial burst, 44 speed
+lines streaming out of the centre on a slowly turning burst, the word slamming in from 2.6× with an overshoot,
+a screen shake behind it, a slow push for the rest of its life, scanlines on screen blend, and a white flash
+in and out. Both cards are built — STRIKE! in the logo's amber and SHIELD! in its cyan.
+
+**It fires only when the strike took points off somebody.** A strike everyone blocked is not a celebration,
+and the result banner already says so. The signal is `MBP.result(n, …)`, which the blast calls the moment it
+resolves with the number of players it hit — worth recording, because the obvious hook is wrong: the `.res`
+element built two lines above that call is only ever read for its text and never appended, so there is nothing
+in the DOM to watch for. The card comes 420 ms after the blast, so the hit is seen before the card covers it,
+and it is gone 1.8 s later with about 2.5 s of the result banner still to run.
+
+**The SHIELD card is built but nothing fires it.** Taking the shield already has its own payoff — the map
+zooms on your land and a dome closes round it — and a full-screen card on top of that would hide the thing it
+is celebrating. It is one listener on `#ck-shield` away if that turns out to be wanted; `window.__slam('shield')`
+plays it on demand in the meantime.
+
+Reduced motion keeps the card, the word and the line and drops the slam, the shake, the burst and the flashes.
+
+## Space Wars
+
+The game is renamed. The title, the page description, the live-game label, the logo's alt text and the
+teacher-view heading all read Space Wars. Comments that describe the Figma source are left alone, since they
+name the file they came from.
+
+## The opening is a crawl
+
+Space Wars, so the opening is cut the way that kind of film opens: a quiet line far off, the name falling
+away from the camera until it is a speck, then the story crawling up into the distance on a raked plane.
+The words are ours — it is the cut that is borrowed, not the text.
+
+The crawl carries the setting and the goal in three lines and nothing else; the four demonstration beats that
+follow are unchanged, because the research earlier in this file is still right that text labels and pictures
+teach. The fleet is held off screen until the crawl is done — it is in the DOM from the start, so it needed
+an explicit gate rather than relying on the fly-in animation to hide it.
+
+The opening is now about 25 seconds against 18, and Skip is where it has always been. Say the word if that is
+too long: the crawl is one timing constant.
+
+## Who lost the points
+
+The incoming card read "Dev  −500", which is the grammar of a scoreboard — the number sits beside the name
+and so belongs to it. It looked like Dev had lost 500.
+
+The name carries a bolt aimed away from them now, which says they fired, and the 500 flies out of the card's
+trailing edge and lands on your own points in the corner, which then takes a hit of its own. The number is
+where it came off, and the arrow says who sent it. Nothing in the game logic moved.
+
+## The strike card is the celebration
+
+It was a title card that happened to appear after a strike. It is the strike's whole closing beat now, in
+three staged phases inside one card: the word slams, then the damage arrives under it — who was hit and what
+it cost them, read back out of the event log, since the result call gives a count and a total but no names —
+and then it hands you to the question with the one thing you need next, that the meter is empty again. It
+ends just before the question rises, so nothing is read twice and nothing cuts.
+
+The blue SHIELD card is gone. Taking the shield already has its own payoff and did not need a second one.
+
+One CSS note worth keeping: the slam's sub-line animates with `fill: both`, so a later rule setting
+`opacity: 0` on it did nothing — an animation's filled value beats a plain declaration. Hiding it has to turn
+the animation off as well.
+
+### The Qbits are on the card
+
+Each struck classmate shows their Qbit avatar beside their name, the same one the rest of the game uses, so
+they are recognised by face rather than read by name. A row is a three-column grid — avatar, name, number —
+on a fixed width, so three victims line up instead of each row centring itself and the faces stepping across
+the screen. Three or more rows step down a size and start higher, because at full size the total ran off the
+bottom of the card.
+
+## The full-screen strike card is gone
+
+It was a celebration that covered the thing it was celebrating. At the moment of impact the player most wants
+to see **which ship they hit and where** — and the card replaced the battlefield with text about the
+battlefield. That is the same mistake the clarity pass caught in the opening, arriving from the other
+direction: juice placed on top of the lesson instead of beside it.
+
+Removing it also turned up that it was redundant. The game already shows a direct-hit panel on the
+battlefield — the struck players' Qbits, DOUBLE HIT or DIRECT HIT, and the points counting up — and the
+board behind it shows the rings shrinking with a loud number over each one. That panel is well made and it
+does not occlude. The card was a second, worse copy of it.
+
+What is left in its place is the one thing that panel cannot do: **the screen edge flares amber** when your
+strike lands, which completes the family — red when you are hit, blue when you block, amber when you strike —
+and the number over a struck ship is drawn larger and in the strike's own gold.
+
+## The meter filling is a moment now
+
+Answering right is what the game is for, and filling the meter is its reward. It was the quietest beat in the
+loop: the bar went orange and nothing else happened. It now flares and scales, the bolt pops and spins, a
+white-hot sweep runs down the bar, sparks come off the bolt, **STRIKE READY** stamps under the meter, and the
+screen edge gives a brief warm breath. All of it stays in the top-left corner and at the edge — the question
+and the answer you just got right are still on screen behind it.
+
+Two positioning notes for whoever edits it. `#st2hud` spans the whole top bar, so anchoring anything to its
+right edge puts it off screen; and a rect measured after the flare class is applied is measured mid-scale and
+lands in the wrong place. The tag is placed at a fixed offset under the meter instead.
+
+## Performance, measured
+
+Profiled rather than assumed, because the file now runs 82 distinct polling timers. Over a 42-second game
+they cost about 650 ms of CPU in total — roughly 1.5% — and the heaviest single one is 139 ms across 696
+calls. At **4× CPU throttling**, which is a fair stand-in for a Chromebook, the game holds:
+
+| | median frame | p95 | frames over 32 ms | fps |
+|---|---|---|---|---|
+| opening (logo) | 16.7 ms | 20.7 | 4 of 184 | 57.4 |
+| opening (crawl) | 16.6 ms | 17.5 | 1 of 251 | 59.8 |
+| question idle | 16.9 ms | 21.2 | 0 of 174 | 57.7 |
+| battlefield idle | 16.7 ms | 19.5 | 0 of 179 | 59.6 |
+| strike and impact | 17.1 ms | 25.0 | 4 of 237 | 55.5 |
+
+The GPU-expensive properties are the ones to watch on a Chromebook — `backdrop-filter` above all — and in the
+shipped style there are **none live**: the 27 `backdrop-filter` and 43 `filter: blur()` rules in the file all
+belong to themes that are not selected. One large painted element (the game frame's static shadow) and 3,273
+DOM nodes, neither of which moves.
+
+## The opening says each thing once
+
+It was telling the rules twice. The crawl said them in words and the four beats then showed the same rules
+in pictures — so the opening was long *and* repetitive, and the only reason it ran 25 seconds was that
+doubling. The crawl is gone.
+
+The opening now does the two things it is for and stops:
+
+1. **Your ring is your points.** Three rings carry a number — the biggest on the field, the smallest, and
+   yours — and yours counts up from 1,000 to 1,400 while its ring grows with it. The size of a ring and the
+   number inside it move together, in front of you, which is the whole explanation.
+2. **The biggest ring wins.** The largest ring on the field takes a gold crown and holds the only light on
+   screen; everything else falls back. That is the win condition, shown rather than claimed.
+
+The name still falls away from the camera at the start, because that is the game's identity and it costs two
+seconds, and the fleet now flies in behind it rather than waiting for a crawl to finish.
+
+**Nine seconds of opening, from twenty-five**, and nothing in it is said twice. Skip is where it has always
+been.
+
+What was cut, and why it is safe: the charge, strike and shield beats. They taught three mechanics a student
+cannot use for another minute — exactly the out-of-context teaching the NN/g research in this file warns is
+forgotten by the time it is needed — and the game teaches all three in place and at the moment they matter.
+The Strike key carries its own charge cells, the Shield key says "Blocks the next strike" on its face, the
+meter stamps STRIKE READY when it fills, and a landed strike ends by telling you the meter is empty again.
+The meter still appears in the hand-off beat, as the bridge into the first question.
+
+## The circle is an orbit, and the opening tells a story in three beats
+
+**The name.** "Circle" and "ring" describe the shape and say nothing about the game. It is now the **orbit** —
+space-native, one short word, and it is literally a ring around your ship, so the name and the drawing agree.
+"The biggest orbit wins" reads for a ten-year-old. It lives in one place, the opening's copy, so a different
+name is a find-and-replace; Sector was the runner-up and Territory is what the code calls it internally
+(`.terr`), which is worth knowing if the two are ever brought in line.
+
+**The three beats** are the three things a student needs before the first question, and together they tell one
+story rather than listing three rules:
+
+1. **The biggest orbit wins.** The largest orbit on the field takes a gold crown and lights up, with its
+   number beside it; the smallest and yours carry theirs too. Size and number move together, so "bigger orbit
+   = more points" needs no explaining, and the crown says who is winning.
+2. **Answer right to grow yours.** Yours counts 1,000 → 1,400 and its orbit grows with the number.
+3. **Strike to shrink theirs.** You fire on the leader. Their orbit shrinks, their crown falls away, their
+   number drops 1,500 → 1,000 — and yours, at 1,400, is now the bigger one.
+
+That last frame is the point of the whole opening: the arc goes *here is who is winning → here is how you
+grow → here is how you take them down*, and it ends with you ahead. Three ideas, one story, about fifteen
+seconds.
+
+## A pass over the words
+
+Every student-visible string was pulled out and read as a list, rather than trusted a line at a time. Three
+were wrong in tone and one set was wrong in a different way.
+
+**"Payback!"** popped on screen, in its own colour, whenever you struck someone who had struck you earlier.
+It is a reward for revenge, shown to a ten-year-old, and it was the only line in the game that praised a
+motive rather than an action. It reads **"Evened up!"** now: the same callback, about balance rather than
+getting even with someone.
+
+**"Strikers can see you again"** named a kind of person and carried two unrelated meanings — a picket line
+and a centre forward. It is **"Others can strike you again."**
+
+**"Damage per hit"** was harsher than it needed to be, and the number beside it was points either way. It is
+**"Points per hit."** And the first-run tip said "charge your laser" where the rest of the game says strike;
+it says strike now.
+
+**One name for the thing.** The scan turned up that the game was calling the circle four different things in
+front of students — *land* in most places, *territory* on the key card, *sector* in the opening headline,
+*circle* in the tips — and the new opening had added *orbit* on top. They are all **orbit** now, including the
+end screen's **BIGGEST ORBIT IN SPACE**. Sixteen strings in all. The only word that still differs is `.terr`
+in the code, which no student sees.
+
+Checked and deliberately left: *strike*, *hit*, *blast* and *battlefield* are the game's own language and the
+live game's too; *Too hot!* is a dial in the red and reads as heat, not slang. The quiz question about how a
+shark finds blood in the water is science content, not game copy.
+
+## The pilot's board, the medals, the selection and the domes
+
+**The number no longer crosses the screen.** A strike on you flew its −500 from the centre of the screen to
+the read-out in the corner, which pulled the eye away from the board and back again to say one thing. It
+appears under the read-out now, where the number lives and where you were already looking.
+
+**The read-out is a board.** Rank and points were a rounded pill in a soft sans — an account badge, not a
+cockpit. It is a cut-cornered plate with an inner rail, a lit edge, segment ticks along the top and a
+scanline wash. It is anchored to the right and grows leftward; pinned at both edges, as it was, the wider
+panel spilled off the screen.
+
+**Type.** Labels are **Share Tech Mono** and numerals are **Orbitron**, which is the face this kind of
+read-out is drawn in; both now load with the others. The question and answer text is untouched — that is the
+product's reading type and not ours to change on a whim. If the whole game should move off Chakra Petch,
+that is a one-line change to `--gf` and worth doing deliberately.
+
+**Gold, silver, bronze.** The three places were the same white chip three times, told apart by reading the
+ordinal. Each is a medal now: the orbit's ring and a wash inside it take the metal, and the chip is the metal
+with a crown struck into it. The leader's separate gold crown is gone — the medal carries one — which also
+freed first place's chip to sit centred above its orbit like the other two instead of shoved aside to clear
+it.
+
+**The ships you are about to hit.** While you aim, everything inside the blast holds a warm tinted orbit and
+a set of corner brackets, pulsing together on one beat, so two or three ships read as one selection rather
+than as separate rings.
+
+**Shields you can see.** A classmate who blocked you only said so in the banner. Their dome now comes up on
+the battlefield for two and a half seconds, sized to their orbit — where you are already looking, and where
+"their shield held" stops being a sentence and becomes a thing on screen.
+
+## The board drops its labels (2026-11-20)
+
+RANK and POINTS spelled out beside their own numbers made the read-out long and office-ish, which is the
+opposite of a cockpit panel. Both words are off. The numbers keep their meaning without them: the place is
+the first number, and the coin says the second one is points.
+
+- `#mypos .rl` is hidden in the `st2` style. The counter JS is untouched, so the points still count up and
+  down, still flash green and red, and the `aria-label` still reads "Your rank: N. Your points: N".
+- Spacing evened out with the words gone: no margin on the rank number, a 14px rail between the two halves,
+  8px from the coin to its number, 12px of padding each side, and the plate now insets 4px rather than 14px
+  so it hugs the numbers symmetrically. The panel is 186px wide against the 230px it was.
+- One thing to watch: with no label, the rank is a bare number. If it reads as ambiguous on a Chromebook,
+  the fix is an ordinal on it (21st) rather than putting the word back.
+
+## Where you are, and who you are chasing (2026-11-20)
+
+A bare `21` told a player nothing — no unit, no scale — and in a class of forty it is also the least
+motivating number in the game: accurate, mid-pack, and for most of the room it barely moves. Two changes,
+because those are two different problems.
+
+**Where you are.** The rank takes an ordinal and the size of the field: `21st /21`. It reads as a place out
+of a group rather than a loose number, and it costs no extra width worth mentioning.
+
+**The rush.** A second line names the one person directly above you and what it costs to pass them —
+`120 to catch Grace`. That is a target two seconds away instead of a first place that is not coming. At the
+top it becomes `leading by 1,300`. When you climb, a green `▲3` chip punches in and the line flashes
+`passed Carlos` for just under two seconds before settling onto the next target. A drop gets a small, flat
+`▼2` with no animation — the board notices, it does not scold.
+
+Implementation notes for the dev:
+
+- `#mypos` becomes a two-row column. Line one lives in a `.rkrow` box that the block puts back if the badge
+  is rebuilt, because the panel is shrink-to-fit and flex-wrap alone never wraps it.
+- The ordinal follows the digit beside it (read off `.rk2`, which the rank block deliberately holds while
+  you answer). The climb is measured off points instead, which cannot go stale — and it is held back until
+  the two agree, so the chip always matches the number the player can see.
+- The chip and the `passed` flash keep their own clocks (2.8s and 1.9s). Without that, the next phase tick
+  wiped them off the board within a second.
+- The old floating `.rkar` arrow is hidden: redundant now, and it drifted to the far edge of the wider panel.
+
+## Step A: the empty radar sweep is gone (2026-11-20)
+
+Measured first, at 4x CPU throttle, which is roughly a Chromebook. Answering a question ran three screens,
+not two: a cross-fade where the question card slid down through the cockpit art, then about two seconds of
+an empty `SCANNING SECTOR` sweep with nothing on it, and only then the battlefield at ~2.4s. That handoff
+dropped 20 frames with a worst stall of 350ms and several more between 100 and 300ms.
+
+The sweep is removed. The battlefield now opens with every ship already in it — which is what the comment
+above `search()` in the source always described, before the scan was layered back on top of it.
+
+- Worst stall on the handoff: **350ms to 100ms**. The 300ms, 217ms and 133ms spikes are gone entirely.
+- The battlefield is fully formed at ~1.3s instead of ~2.4s.
+- `search()` and `S.__scanned` are now unreferenced. Left in place rather than deleted, in case the sweep
+  is wanted for the first round of a game only — but nothing calls them today.
+
+Full game in both styles after the change: no page errors.
+
+## Step B: your orbit, on the screen where you earn it (2026-11-20)
+
+The intro promises that the biggest orbit wins and that answering grows yours — then hides the orbit on a
+screen you cannot see while you answer. The reward arrived about three seconds and a scene change later,
+mixed in with twenty other ships moving at once, so the link between "I knew this" and "I got bigger" was
+never actually made on screen.
+
+Measured first: the question screen has exactly 150px of clear sky above the question card (the card sits
+at y180, the answer tiles start at y364). That is not enough for a permanent orbit at a readable size, and
+nothing is allowed to sit behind the question text.
+
+So it is an orbit that is quiet while you read and loud once you have answered:
+
+- **While reading** — an 80px ring with your ship in it, centred in the clear sky at y104. Nothing behind
+  the words, nothing near the tiles.
+- **Once your answer is locked in** — when nobody is reading the question any more — the ring swells, steps
+  outward with the points you just earned floating up out of it, and a dashed ring appears beside it: the
+  orbit of the one player you are chasing, named. You can see the gap you just closed.
+- **A wrong answer grows nothing.** That is the point: the ring is the reason to know the answer.
+
+Implementation notes for the dev:
+
+- Diameters are square-rooted (`56 + 52 * sqrt(points / best)`) so the ring's *area* tracks the score
+  rather than its width — a doubled score should not take four times the sky.
+- Two close scores land within a couple of pixels of each other under that curve, where the rings read as
+  one. The chased ring is held at least 18px outside yours. It exaggerates only when the two are nearly
+  equal, and when they are nearly equal "you are almost there" is still the true message.
+- Whatever the swell works out to, the pair is scaled to fit 146px, because above that the rings clip off
+  the top of the screen. This was caught by measuring, not by looking.
+- It is hidden the moment the battlefield starts opening (`wide`, `scanning` or `warp`), so it never
+  appears over the map.
+
+## Two things taken off, and the slam card given a home (2026-11-20)
+
+**The ship inside your orbit on the question screen is gone.** The ring alone says "this is your area"
+without anything moving in the middle of it, which is what pulled the eye off the question.
+
+**The corner brackets on the ships you are about to hit are gone.** The warm orbit and the shared pulse
+already say which ships are in the blast; the brackets were noise on top of a signal that worked.
+
+**The full-screen slam card now plays in the intro, at the third beat.** It was built for the moment after
+a strike and failed there, because it took the screen at exactly the second a player needed to see who they
+had hit. The intro has the opposite problem: the third beat says "Strike to shrink theirs" and has nothing
+behind the word. Here the slam is not competing with information — teaching the word *is* the information.
+
+The order inside the beat matters and is deliberate:
+
+- 900ms — the beam fires.
+- 1280ms — the slam takes the screen: STRIKE!, speed lines, shake, flash, "Their orbit shrinks".
+- 2250ms — the slam has cleared, and only then does the struck orbit shrink and drop its points.
+
+So the word is learned and the result is seen, in that order, never at the same time. The beat is 4200ms
+rather than 3700ms to make room for it.
+
+It is a trimmed copy of the original card (`.islam`): the word, the sub-line, the burst, the shake, the
+scanlines and the flash. The damage list and the "time to refill your strike" phase are not in it — those
+were game data, and there is no game yet when the intro plays. One second on screen, then it clears.
+
+Deliberately **once per game**. A full-screen slam is the most expensive single thing on a Chromebook, and
+this session has just spent its effort pulling stalls out of the question-to-battlefield handoff.
+
+Full game in both styles after all three changes: no page errors.
+
+## The question screen goes back to the shipped UI (2026-11-20)
+
+**The orbit ring is off the question screen.** Even without the ship inside it, it sat in the middle of the
+sky above the question and took attention the question should have. The block that builds it is still there
+and switched off with a single rule, so it is one line to bring back.
+
+**The question card and the answer tiles are the product's own again.** The theme had rewritten both:
+parallelogram clip-paths, one blue fill across all four tiles, the number chip moved to the bottom corner
+in magenta. The four answer colours — #e5563f, #e8962a, #17a593, #2f74d8 — are what a student recognises
+instantly from every other Wayground game, and the theme was throwing them away. Restored: brand colours,
+18px radius, the diagonal sheen, Oxanium, the white outline and pill on a correct answer, and the product's
+panel for the question card. The cockpit around it is untouched, so it reads as the real question UI seen
+through the windscreen.
+
+One thing deliberately left as it was: **the 1/2/3/4 number chips stay hidden.** They are switched off by an
+earlier decision (`html body .game.game.cq .answers .ans.ans .n.n{display:none}`), not by the theme. The
+rule that would restore them is in place and overridden, so it is a one-line change if they are wanted back.
+
+Specificity note for the dev: the theme chain is `body.st2` → `body.st2.geoui` → `body.st2.geoblue`, and
+the deepest of those rules carry `!important`. The restore block wins by using `html body.st2.st2.st2`,
+which matches the same classes but with two element selectors — enough to beat them without another
+`!important` arms race.
+
+## Is a full-screen energy background affordable on a Chromebook?
+
+Measured rather than guessed, at 4x CPU throttle, using the slam card (the same recipe: a radial gradient
+plus transform-animated streaks, a scanline overlay and a flash):
+
+- slam card on screen: **63 frames, 0 over 33ms, worst 33ms, median 17ms** — a steady 60fps.
+- the intro beats *without* it, same conditions: 287 frames, **3 over 33ms**, worst 67ms.
+
+It costs nothing measurable because every moving part is composited: the gradient never repaints and the
+streaks animate `transform` only. The things that would make it expensive are `filter: blur()`,
+`backdrop-filter`, and animating the `background` property itself — a colour cycle must therefore be done
+by crossfading two pre-painted gradient layers with `opacity`, never by animating the gradient's stops.
+
+## The question arrives on the glass, and the intro gets its energy (2026-11-20)
+
+**The question no longer swings into the frame.** It used to play `stBoardIn`: `rotate:x 42deg`, a scale, a
+40px rise and a 3px blur, with each answer tile flipping up from 75deg behind it. That is a slide changing,
+not a cockpit — and because the new card began its rise while the last screen was still fading, it was also
+the smear that appeared to drag down through the console.
+
+Nothing travels now. The cockpit is fixed and the content resolves on the windscreen:
+
+- a short flicker as the signal locks (`qLock`: 0 → .55 → .18 → 1 over 420ms),
+- a band of light sweeping across the glass (`qSweep`, 620ms),
+- the four tiles fading up with a 7px rise, 50ms apart.
+
+Leaving is the same move: the question dissolves in place, with `transform` and `filter` explicitly pinned
+to none so nothing can slide on the way out.
+
+**The intro carries a colour wash behind every beat.** Three pre-painted radial gradients — amber, magenta,
+cyan — crossfading on a 13s loop, no words, at 78% opacity so the fleet and the lines stay primary.
+
+The cost was measured, not guessed. A/B at 4x CPU throttle over the same six seconds of the intro:
+
+| | frames in 6s | frames over 33ms | median |
+|---|---|---|---|
+| no wash | 354–357 | 0 | 17ms |
+| wash only | 328–336 | 0 | 17ms |
+| wash + rotating ray burst | 299 | 0 | 17ms |
+| wash + a scale on the gradients | 272–278 | 1 | 17ms |
+
+So the wash costs about 7% of frames and drops nothing. Two things that looked cheap were not, and both
+are cut:
+
+- **a rotating conic-gradient ray burst** — rotating a gradient re-rasterises it; shrinking it and removing
+  its mask made no difference.
+- **a `scale()` breath on the gradients** — worse than the rays, because a full-screen gradient has to be
+  re-rasterised at every new size.
+
+A `filter: brightness()` breath was tried first and also cut: a filter on a full-screen layer re-filters
+the whole subtree every frame. The movement is the crossfade itself, which is a compositor operation.
+
+Rule for the dev, in one line: **crossfade painted layers with `opacity`; never animate a gradient's stops,
+its size, or a filter over the whole screen.**
+
+## The question is a screen, and the screen is what transitions (2026-11-20)
+
+The real fault was in the wiring, not the animation. `boardIn()` was called from two places: when the game
+came back from the battlefield, **and on every change of the question text**. So three questions in a row
+played three full arrival animations, and the whole thing read as scene after scene.
+
+They are two different events and are now wired as two:
+
+- **Coming back from the battlefield** is the screen switching on. `.qa` gets `scrin`: it opens from a
+  single bright scan line, overshoots, judders sideways four times in 120ms, and settles. The panel flares
+  white at its edge as it powers up and a band of light rolls down the glass once. Only then do the
+  question and the four tiles resolve inside it, 50ms apart.
+- **A new question** is only the message changing. `.qa` gets `qmsg`: the container does not move at all,
+  the question text steps through three frames of flicker, and the tiles lift from 15% opacity. 260–340ms,
+  no layout, nothing travels.
+
+Verified by watching the class list on `.qa` across a question change: `["qa qmsg", "qa"]` — the container
+never sees `scrin` unless the battlefield was up. A 1100ms guard stops the question-text change that
+arrives with a new round from firing a second animation on top of the screen coming on.
+
+**The container is now a real panel.** `.qa::after` draws the screen — a darkened glass fill, a 2px cyan
+edge and an outer glow — and `.qa::before` draws the corner ticks and carries the roll. Both are pinned off
+whenever the game is `wide`, `warp` or `scanning`, because otherwise the frame paints over the battlefield;
+that showed up immediately in a screenshot of the map with a rounded rectangle across it.
+
+Handoff cost at 4x CPU throttle, unchanged from before this work: 13 frames over 33ms, worst 100ms (it was
+16 and 100). The open is a `transform` on one container, so it composites.
