@@ -2477,3 +2477,380 @@ that showed up immediately in a screenshot of the map with a rounded rectangle a
 
 Handoff cost at 4x CPU throttle, unchanged from before this work: 13 frames over 33ms, worst 100ms (it was
 16 and 100). The open is a `transform` on one container, so it composites.
+
+## Five bugs from the end-to-end review (2026-11-23)
+
+A full play-through at 1366×657 plus a read of the code turned up five things that were wrong rather than
+undecided. Each is fixed and replayed. None of them brings back anything this log removed.
+
+**No right answers, no strike.** The game set `shieldonly` correctly, but the console's later rules kept the
+Strike key on screen and clickable. A click opened the aim, and because a charge of 0 falls back to `P_HIT`,
+the shot took 500 from everyone it hit. The key now stays on the console, dimmed in every state (the Hover
+drawing and a later `filter:none` had been lighting it up). It reads "No charge this turn". A click shakes it
+and announces why. `drop()` also refuses to fire while `shieldonly` is on, as a second guard.
+**Reversed the same day:** the designer wants a strike on every turn, weak when nothing was right. See "Four strikes,
+four weights" below. The blocking described here is removed.
+
+**Play again starts clean.** The current opening plays once and then hands off to the wrapper beneath it. That
+wrapper's own `played` flag was still false, so a replay ran the retired fleet opening ("MISSION", "Answer
+right to charge your strike"). That wrapper now starts as played, so a replay gets the short start screen and
+its 3-2-1. Separately, the end map left `wide` on `#game`, so the first set after Play again had no cockpit.
+`resetGame()` now clears the battlefield's classes. The phase poller also takes `wide` off whenever the
+question screen is up, which fixes the same fault under reduced motion, where nothing else removed it.
+
+**A turn cannot loop on an empty spot.** When the fire clock ran out on a spot the ships had drifted out of, the
+synthetic click only re-aimed and the clock started again from 30 seconds. A timeout now counts as fired only if
+the shot actually left (`M.busy`). Otherwise the turn ends, as this log already said it should.
+
+**One rank.** The tag on your ship counted on its own: it left out classmates whose game had ended and ignored
+the board's hold while you answer. It read #19 beside a board reading 20th. The tag now shows the board's
+number.
+
+**The end card tells the truth.**
+- "Strikes landed" counted one per ship hit, so a double hit was two strikes, and two shots could earn "Ace
+  Striker". Each blast now carries a `shot` id and the card counts shots.
+- The red negative "Biggest swing" was back. The rule that hid it targets the older card's markup. Now that a
+  strike never adds to the striker, the tile only shows a positive swing, so in practice it no longer appears.
+- The ship was the retired painted hero. It is the class ship in your gold, with the same shift the opening uses.
+
+Seen while checking, already present before these fixes and not touched: on a no-charge turn the last question
+card stays on screen over the battlefield for a few seconds before it slides away.
+
+## Four strikes, four weights (2026-11-23)
+
+The designer, on the no-charge fix above: no right answers should not mean no strike. It should mean a strike
+whose effect is very low. So there are four strikes now, one per number of right answers in the set, and each
+looks and sounds like its weight.
+
+| right | per ship hit | what you see and hear |
+|---|---|---|
+| 0 | 50 (new default) | a hairline beam, a small puff, one faint ring per ship hit, no shake, no push-in, no flash, no fanfare, a small number, quieter and higher sounds |
+| 1 | 100 | as before: a thin beam, one ring, a small nudge; the number a little smaller than before |
+| 2 | 300 | as before: two rings, a clear punch and shake, the landing flash and fanfare |
+| 3 | 500 | everything from before, plus: the camera punches in on the hit itself, a white flash over the whole screen that is brightest at the hit, twelve gold sparks that fly past the shards, a gold aftershock ring, a deeper second boom under the hit with a rising chime after it, a bigger number, and the result banner in gold, landing harder |
+
+- **Shield only is gone.** With nothing right, the Strike key is lit like any other turn, with its three cells
+  empty, and it says "Takes 50 from each hit". The last set gets its final strike even with nothing right (that
+  turn used to be skipped). The meter still shows empty at 0, because the 50 is what the turn gives you, not
+  something you charged.
+- **The default is one number**, `MIN_HIT = 50`, next to `ZONES`.
+- **Why the landing had to change too.** The celebration (a flash, a brightness push over the whole field, two
+  rings per ship and a fanfare) ran the same for every strike, so even the 50 looked big. The default strike now
+  skips all of it except one ring per ship. Every strike stronger than that keeps it, and the full-power additions
+  sit on top.
+- All of it is opacity and transform on short-lived elements, the same recipe this log measured as affordable on a
+  Chromebook. It has not been profiled again at 4x throttle. Reduced motion drops the new flash, sparks and
+  aftershock, like the existing full-power effects.
+
+Played at 1366×657, one turn at each step: −50, −100, −300 and −500 per ship, each showing its own step, with no
+console errors. The sounds are wired but were not checked by ear.
+
+## Target intel and the strike's payoff (2026-11-23)
+
+The designer's brief: give the strike a payoff for the person who fires it, without changing the mechanics. The
+striker never takes or steals points, as in the live game. Their idea to start from: while you aim, say where a
+target stands ("13th", "two above me"), and make it feel spy-like.
+
+Why it was needed: in a class of 21, a hit rarely moves the striker's own place. In the review play-through a
+triple hit left the striker 19th before and after, so the biggest moment in the game did nothing visible for the
+person who made it. Nothing in the rules changes below. Only what the student is told changes.
+
+- **Rank intel on every ship in the blast.** Under each pilot's name: their place and where they stand against
+  you, as "13TH · 2 ABOVE YOU", "18TH · 3 BELOW YOU", "1ST · THE LEADER". It is set in Share Tech Mono on a dark
+  plate with a blinking dot, and the text decodes in from noise over about 200 ms, like a spy readout. Players
+  above you get a gold edge; players below you are dimmer. Ranks are public already (board, medals), so nothing
+  secret leaks. Shields stay hidden, as the 2026-11-17 decision requires.
+- **"If it lands" under the blast.** One line says what this shot would do for you: "IF IT LANDS · 20TH → 19TH
+  ▲1" (green), or "GAP TO GRACE 620 → 120" when it hits the player directly above you without passing them, or
+  "YOU STAY 20TH". The wording "if it lands" is deliberate: a shield can still stop it, and the striker must not be
+  able to see that in advance. Placement: below the box and below the lowest intel tag, flipping above the box near
+  the bottom edge. The field is scaled 0.9 while aiming, so positions are converted into its own units.
+- **The payoff after the hit**, under the result banner, about 1.25 s in, once the damage count has run:
+  - a green "▲N · YOU CLIMBED 20th → 19th · Passed Omar", with the "passed" sound
+  - or, if you hit the player just above you and they are still ahead, a gold "GAP TO CARLOS 800 → 300"
+  - nothing extra when the hit did not change your race, since the intel already said so before you fired
+- **One rank, again.** The readout and the payoff start from the board's number, which holds while classmates'
+  points move. A climb is only claimed when this shot caused it (your live place rose across the hit), so board
+  drift can never be credited to the strike.
+- Built as one new style and script block at the end of the file. It hooks `MBP.result` after the celebration's
+  own hook and reads `.base.hit` and `.zring`. No game logic moved.
+
+Played at 1366×657: the intel tags, all three readout states, the climb payoff and the gap payoff, with no console
+errors. The climb and gap cases were set up by editing the striker's points in the page for the test only. The
+file was not changed for them.
+
+## The first-time intro, rebuilt (2026-11-23)
+
+The designer, on the old opening: it did not explain what the game is or how to win, and its animations were poor.
+Three faults could be seen in it directly: the "You" tag sat on top of the ship, the ship was a gold ship the game
+never shows, and the rings did not look like the game's orbits. Middle schoolers should be able to read it at a
+glance, so it also had to say less at once.
+
+**Built from the game's own pieces.** The intro copies your ship and eight classmates' ships, orbits and name tags
+from the battlefield, which is already drawn when the page loads. So it shows:
+- the class ship in its real hues, with no painted fleet and no gold ship
+- dotted orbits for classmates and a solid teal orbit for you
+- gold, silver and bronze for the top three, with their real medal chips
+- real avatars and names
+- your "You" tag under your orbit, where the game puts it
+
+What a student learns is exactly what they will see on their first turn. The intro sets its own sizes and places,
+because at the start of a game everyone has 0 points.
+
+**Six beats, one line each, with a quiet line under it:**
+1. **SPACE WARS:** "A quiz battle for your whole class". This is what the game is.
+2. **This is you:** the camera is close on your ship, and the class falls back to 18%.
+3. **Right answers grow your orbit:** a Correct answer tile in the product's own style, then +600 flies into your
+   orbit, which grows with a spring. This links the questions to the score.
+4. **The biggest orbit wins:** the camera pulls back to the whole class and the top three take their medals. This
+   is how you win.
+5. **Strike to shrink their orbits:** your shot hits two ships inside the pink blast box, and each loses 300 and
+   shrinks. The line under it says when you get a turn: after every 3 questions. The STRIKE! slam card plays here
+   as before.
+6. **Or shield to block a strike:** a dome closes over you, a classmate's shot breaks on it, and BLOCKED is shown.
+
+Then **"Your first question is coming"**: the camera pushes in on you and the first question arrives.
+
+**How it runs:**
+- About 22 s if left alone. Click, Enter, Space or → moves to the next beat, and progress dots show where you are.
+- "Click to continue" appears after a beat has played. Skip and Escape end it at any time.
+- Each beat has an end state, so clicking ahead never leaves a half-played beat behind.
+- Motion is one camera that glides between beats (1.2 s ease), orbits that resize on a spring, and a caption that
+  fades up. The new line waits for the old one to leave. Everything is opacity and transform. Reduced motion keeps
+  every beat and drops the movement. It was not played in that mode.
+
+**Wiring:**
+- It wraps `brief()` at the end of the file. The previous opening (`.prolog.pl2`) is retired by starting it as
+  played, the same way the fleet opening was retired, so Play again still gets the short start screen. Its CSS is
+  still in the file and is dead.
+- The intro waits up to 3 s for the battlefield's ships before falling back to the short start.
+- It ignores the game's extra start calls while it runs. Without that, the short start screen began the first
+  question behind the intro.
+- Its copies need the battlefield's `m-circle` class to draw circles. They also have to be told to show your own
+  ship and the class ship rather than the painted fleet image, which the battlefield otherwise hides outside a battle.
+
+Played in the browser at 1366×657: every beat, skipping ahead with the keyboard, and Play again, with no console
+errors. Full-resolution frames of the first three beats came from headless Chrome. The later beats were checked in
+the browser pane, which captures at 800 px.
+
+## The battlefield, decluttered (2026-11-23)
+
+The battlefield was read through a middle-schooler's eyes, moment by moment: choosing Shield or Strike, aiming,
+and the second a strike lands. Of eight proposals, the designer chose six. The charge meter stays on the
+battlefield, and the ships keep drifting while you choose.
+
+**Your rank is said once.** The "#16" chip beside "You" is gone. The board at the top right already says 16th, and
+two numbers for one fact made students ask which one was right.
+
+**The medals win over name tags.** A neighbour's name tag could sit on top of "3RD", because a medal chip lives in its
+orbit's layer and every ship layer sat above it. The three medal orbits now sit one step above the other ships. Each
+medal ship stays above its own orbit, and your ship stays above everything. The ships also open clear of the Shield
+and Strike keys. The field used to be laid out with 30px spare at the bottom, so a ship (once, the 1st place orbit)
+could open behind a key and then jump up when the flight started. It now leaves the same 128px the flight keeps.
+
+**"If it lands" speaks only when it has news.** It shows when the shot would lift you a place, or close the gap to
+the player directly above you. "You stay 16th" was most shots, and was the fourth label around one target. The spy
+tag under each ship and the damage number stay.
+
+**No square tile on a hit.** The blast squares lit up on every strike, at full power as a near-white square over
+the map. They were left from when the aim was a grid. The rings, the screen flash and the sparks already say where
+it landed.
+
+**Only what you hit reacts.** The push-in on a hit also brightened the whole battlefield to 160% for a moment, which
+read as every orbit flashing. It is a push-in only now, and the ships you hit still flare.
+
+**The hit first, then the score.** The Direct Hit banner arrives 760ms after impact instead of 360ms, once the rings
+have cleared. The climb or gap card moves from 1250ms to 1650ms to stay after the banner's count.
+
+Not changed: the charge meter on the battlefield, the ships' drift, every classmate's name tag, the medals' look,
+and the four strike strengths. Seen but not decided: right after a successful strike the board can still drop you
+places (▼2), because the simulated classmates keep scoring while you aim.
+
+Implementation notes for the dev:
+
+- The new rules sit in one style and script block just before `</body>`; the push-in, banner and payoff timings are
+  edited in place.
+- Medal ships are marked `data-medal` by a 150ms poll that reads `.terr.r1/.r2/.r3`. Unmarked classmate bases drop
+  to `z-index:1`, medal orbits sit at 2, and the medal and own bases stay at 3. The intro's field (`.i2field`) is
+  left out.
+- Bottom-row name tags still graze the top of the keys by a few pixels. That is the flight's 128px margin, which
+  this pass did not change.
+
+## The game starts silent (2026-11-23)
+
+The designer asked for the game's audio to be switched off. All of it is off now: sound effects, the answer chimes,
+the strike sounds and the music. Prototype controls → **Sound** turns all of it back on, and off again.
+
+Implementation notes for the dev:
+
+- The sound comes from several separate blocks, each with its own Web Audio context or `<audio>` element. So it is
+  switched off where they all meet: a small script at the top of `<head>` sends every connection to the speakers
+  through one gain per context, held at 0, and plays every `<audio>` muted.
+- `window.__setSound(on)` flips the gains and the mutes. The Sound control calls it after its own handler, so the
+  control now switches everything, not only the effects behind `SFX.on`.
+
+## A choice of ship, all six (2026-11-23)
+
+The designer is planning customisation and asked whether every player should fly the same ship, or pick from a few.
+The answer was options, with rules so that no ship looks stronger than another. They sent the six-ship sheet to try
+it with. These are the same six drawings tried on 17 November as `ship-n1..n6`, when the crab and the magenta manta
+were later dropped and the class moved to one ship. All six are back now, at the designer's request.
+
+**What changed:**
+- **Six ships, one canvas.** They are cut from the designer's sheet, which has a transparent ground, so each keeps
+  its own colour and glow. All six sit on the same 480×400 canvas, scaled to the same opaque area, with the centre
+  of each body at the canvas centre. No ship reads as bigger, and each turns about the same point when the
+  battlefield points it along its heading. Files: `assets/ships/ship-1..6.webp` (fish, turtle, manta, crab, dart,
+  beetle).
+  - The second, more spaced-out sheet was flattened onto white, so the first sheet was the cleaner source.
+  - The older `ship-n` crops have no shared canvas, and some of their glow is clipped.
+- **Classmates fly a mix.** Each classmate's ship comes from their place in the roster, as if they had picked it, so
+  it stays the same ship all game.
+- **You pick yours in Prototype controls → Your ship.** The choice is remembered between visits. It shows on the
+  battlefield, in the intro and on the end card.
+- **Ships fly in their own colours.** The per-classmate hue turn is off; it would have turned the orange turtle
+  blue. So is the gold on your ship. Two players can fly the same ship, so "you" is said by your teal orbit and your
+  tag. A hit, a lock, being struck or a game that has ended still change a ship's look as before.
+- **The pink ships in the intro are gone with the old art.** The old icon was being turned by that same hue filter.
+
+**Not built yet:** a "pick your ship" screen before the game. In the live product the choice belongs outside the
+game, as decided in October; this only fakes it so the mix can be judged in play.
+
+Implementation notes for the dev:
+
+- `window.__shipOf(name)` returns a player's ship. It replaces the single-ship `src` in the block that sets
+  `img.st2ship`. `FLEET_ALL` and `ONE` are left in place, unused.
+- The filter override sits in one style and script block before `</body>`, scoped
+  `:not(.hit):not(.pick):not(.over):not(.cstruck):not(.struckme)` so the strike states still win.
+- The intro copies its ships from the battlefield, sometimes before the battlefield has given each one its ship, so
+  the same block corrects the intro's copies too.
+
+## Back to one ship; the aim tag says only the place (2026-11-23)
+
+**The six-ship fleet is off again.** The designer asked to go back to the default for now. The whole class flies
+`ship-geo.svg` again, with yours in gold. The game file is restored to how it was before the fleet went in, so the
+"Your ship" control and the per-ship code are gone. The six cut-outs stay in `assets/ships/` for when ship choice
+comes back. The entry above, "A choice of ship, all six", describes a change that is no longer in the game.
+
+**While aiming, a ship's tag shows only its place:** "17TH", not "17TH · 4 above you". The relation to you was one
+reading too many. The gold edge that marked a ship above you went with it, since a colour with no words left to
+explain it means nothing. The "If it lands" line is unchanged and still speaks only when the shot would move you.
+
+**That line no longer covers the −500 tag.** When the blast is near the bottom of the field, the line moves above the
+box. It now also clears the damage tags, which sit over the ships near the box's top edge.
+
+## The way back to the questions (2026-11-23)
+
+The designer: the questions coming in abruptly "doesn't make sense", and it is critical. Filmed first. A turn had no
+ending: after the result the map sat still for about a second and a half, then the cockpit snapped back with the
+question already on the glass. Nothing said the turn was over, and nothing said why questions came next. The
+question's own arrival was already smooth (see 2026-11-20), so the fault was the ending, not the animation.
+
+Two directions were offered: a "Next round" key the student presses, or a camera move with no key. On being asked
+why a student should click at all, the honest answer was that the click itself is not the point. What a key gives
+is control over pace and a clear "what's next", and both can come without forcing a press. Chosen: **the camera
+move, with a line and a skip.**
+
+- **The line.** Once the result is up (1.2s after the hit), one line sits where the Strike key was:
+  **"Next: 3 questions to recharge ▸"**, with a thin bar that fills toward the automatic move. It states a fact, not
+  a story. It counts the questions actually left before the next turn, and does not show on the final turn.
+- **The skip.** A tap anywhere, Enter, Space or → goes now, so a fast reader is not held. Nobody has to press
+  anything.
+- **The camera.** At 4.0s after the hit, or on the skip, everything but your ship steps back. The camera glides to
+  your ship, settles on it, then pushes in through it and on into the cockpit. The question comes up on the glass
+  as before. The cockpit starts returning while the push finishes, so there is no stretch of empty sky between
+  them.
+- **Every way a turn ends uses it:** a strike, a blocked strike, Shield (after Shield's own zoom has come back out),
+  and running out of time. The final turn does not; it goes straight to the results, as it did. With reduced
+  motion there is no camera move; the line and the skip still work.
+
+**Also fixed:** the gap card after a strike could read "Gap to Chloe 180 → 180". The player above you was inside the
+blast while you aimed, then drifted out before it landed. The card now shows only when that gap really closed.
+
+Checked at 1366×657 by playing whole 12-question games, normal and with reduced motion: a strike that ran out the
+clock, a Shield turn, a strike skipped with Enter, a tapped skip and the final turn. There were no page errors and no
+skipped question. Not checked: a Chromebook under 4x CPU throttle.
+
+Implementation notes for the dev:
+
+- All of it sits in one style and script block before `</body>`. It wraps `riseQuestion` as the outermost layer and
+  hooks `MBP.result` for the timing.
+- A timer left over from the strike, which still calls `riseQuestion` 4.6s after the hit, is ignored. Only one way
+  back runs per turn, and only while the phase is `sky`, so the question count cannot be skipped.
+- The map's zoom pivot is pinned to its top right by an older rule (`.game.cq .mapv{transform-origin:100% 0
+  !important}`). So the camera works out its move around that pivot instead of moving it: at zoom s, a point P
+  lands at O + s(P − O) + t.
+- It aims at where your ship will be once the field has eased back from the aim view's 0.9 to full size, read from
+  `baseXY('Maya')`, not from where it is mid-ease.
+- The old shrink into the dashboard (`.mapv.shrink`) is held off while the camera has the map.
+
+## One screen in the cockpit; the cockpit never moves (2026-11-23)
+
+The designer, on playing the way back:
+- "Next: 3 questions to recharge" never said what it recharges.
+- The panel behind the Q&A felt weird.
+- What they want: one big screen that drops down onto the cockpit from the top and holds everything you read
+  between turns (your rank, your strike charge and the Q&A). On your turn it goes, and Shield and Strike come up on
+  the cockpit that is already there. "As if I am the one driving the cockpit. There's only something changing in
+  front of me."
+
+**The screen.** A monitor hangs from the cockpit ceiling on two arms, with a bezel, a lit edge, faint glare and
+scanlines. It covers the windscreen from the top down to just above the dash. On it:
+- **Top left: your charge,** labelled "Strike charge · Each right answer powers up your Strike".
+- **Top right: your rank board,** which no longer hangs on its own wires.
+- **Below a thin rule: the question and the answers,** at 88% size, in the product's own colours.
+
+The faint rectangle that used to sit behind the question is gone; the screen is the container now.
+
+**The cockpit never moves.** It used to zoom out on your turn so that only its edges showed, with a purple console
+plate drawn in under the keys. Now:
+- The cockpit stays exactly as it is while you answer.
+- The battlefield is out through the windscreen.
+- Shield and Strike come up on the cockpit's own dash. The plate and the drawn-in radar are off.
+- The field keeps 172px clear at the bottom, so no ship drifts behind the dash.
+
+**The hand-offs.**
+- **Into your turn.**
+  1. Your charge runs back through the meter on the screen, as before.
+  2. The screen rises out of the top, and the question and both readouts go with it.
+  3. The battlefield opens through the glass, and the keys rise.
+- **Back from your turn.**
+  1. The result.
+  2. The line "Next: 3 questions to charge your Strike ▸". Tap or Enter goes now, as before.
+  3. The field fades except you, and the camera settles on your ship.
+  4. The screen comes down over it, blank, lands with a little settle and lights up, and the question comes on.
+
+The camera no longer pushes on through your ship into the cockpit. There is no cockpit to fly back into now, so
+that move is retired, and so is the star stream on the way back. The star stream still plays on the way into a
+turn.
+
+**"Recharge" said what.** The line on the battlefield reads "to charge your Strike", and the screen names the meter.
+
+Checked at 1366×657 by playing whole 12-question games, normal and with reduced motion: a strike left to run out the
+clock, a Shield turn, a strike skipped with Enter, the final turn, and Play again. There were no page errors and no
+skipped question, and Play again comes back with the screen down. Not checked: a Chromebook under 4x CPU throttle,
+or the phone layout (already broken before this).
+
+Implementation notes for the dev:
+
+- The screen is `#mon`, built in the last block before `</body>`. It and everything on it move on one variable,
+  `--mony`: 0 when down, −680px when up. `G.monup` (or `briefing`) raises it.
+- The question screen's position is set by a rule with `!important`. That makes `slideQ`'s inline transform and its
+  animation no-ops; `slideQ` now only says up or down.
+- Two traps, both met in testing:
+  - `slideQ` cancels every animation on `#qscreen`, CSS transitions included, so it must not run while the screen
+    is already coming down.
+  - While `slideQ`'s own animation is running, Chrome will not start a transition on the same property, so that
+    animation is cancelled as soon as it starts.
+- On the way back, the screen comes down early (`__monDown`) while the field dims. It stays blank (`monblank`) until
+  the next question is built and the screen has landed.
+
+## Restore point before handing the prototype to Fable (2026-11-23)
+
+The designer is giving the prototype to Fable in a separate chat and wants to be able to come back to this version.
+Fable works on its own copy, `prototypes/mapbattle-station-fable.html`, and keeps its notes in
+`prototypes/fable-notes.md`. Nothing in this log or in `mapbattle-station.html` changes because of it. This version
+is saved three ways:
+- `snapshots/mapbattle-station--before-fable--2026-11-23.html`
+- the share repo, tagged `before-fable-2026-11-23`
+- `snapshots/strike-shield-map-battle--before-fable--2026-11-23.zip`

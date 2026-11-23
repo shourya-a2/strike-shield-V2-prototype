@@ -4,6 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Space Wars prototype</title>
+<script>
+/* ===== Sound off (2026-11-23): the game starts silent. Its sound comes from several separate blocks, each with its own
+   Web Audio context or <audio> element, so it is switched off where they all meet: every connection to the speakers goes
+   through one gain per context, held at 0, and every <audio> plays muted. Prototype controls → Sound turns it back on ===== */
+window.__soundOff = true;
+(() => {
+  const conn = AudioNode.prototype.connect, play = HTMLMediaElement.prototype.play, masters = new Set(), media = new Set();
+  const master = ctx => { let m = ctx.__master; if (!m) { m = ctx.createGain(); conn.call(m, ctx.destination); ctx.__master = m; masters.add(m); }
+    m.gain.value = window.__soundOff ? 0 : 1; return m; };
+  AudioNode.prototype.connect = function (to, ...r) { return to instanceof AudioDestinationNode ? conn.call(this, master(to.context), ...r) : conn.apply(this, arguments); };
+  HTMLMediaElement.prototype.play = function () { media.add(this); this.muted = !!window.__soundOff; return play.apply(this, arguments); };
+  window.__setSound = on => { window.__soundOff = !on; masters.forEach(m => { m.gain.value = on ? 1 : 0; }); media.forEach(a => { a.muted = !on; }); };
+  /* the Sound control starts at off, and switches all of it, not only the sound effects */
+  addEventListener('DOMContentLoaded', () => {
+    if (window.SFX) window.SFX.on = false;
+    const b = document.getElementById('pc-sound'); if (!b) return;
+    b.setAttribute('aria-pressed', 'false'); b.textContent = 'Sound: off';
+    b.addEventListener('click', () => window.__setSound(window.SFX?.on !== false));
+  });
+})();
+</script>
 <meta name="description" content="Space Wars, student view, Sky Station redesign. Correct answers fill the ring toward your turn: 2 for the first, then 3. Each turn offers one strike and one shield; the cockpit waits until you choose. Strikes and shields follow the live game's rules.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2238,12 +2259,15 @@ let S = freshState();
 let ROUND = (() => { let v = 0; try { v = +localStorage.getItem('sns-set'); } catch (e) {} return v === 2 ? 2 : 3; })();
 const ROUND_NEED = 1;
 const need = () => ROUND;
-/* how strong a turn is from right answers in the set: 0 none (Shield only), 1 small, 2 strike, 3 big; and its damage factor */
+/* how strong a turn is from right answers in the set: 0 default, 1 small, 2 strike, 3 big; and its damage factor */
 const tierOf = (right, of = ROUND) => !right ? 0 : right >= of ? 3 : right === of - 1 ? 2 : 1;
-const TIER_K = [0, .5, 1, 1.5], TIER_N = ['Shield only', 'Strike', 'Strike', 'Max strike'];
+const TIER_K = [0, .5, 1, 1.5], TIER_N = ['Low power', 'Strike', 'Strike', 'Max strike'];
 /* strike power: one zone per right answer in the set; every player the blast hits loses the zone's amount. The blast area never changes */
 const ZONES = () => ROUND === 2 ? [300, 500] : [100, 300, 500];
 const hitOf = right => right ? ZONES()[Math.min(right, ROUND) - 1] : 0;
+/* a set with nothing right still gets a strike, at this default power (2026-11-23; it was Shield only). The meter
+   stays empty, since hitOf(0) is still 0: the default is what the turn gives you, not something you charged */
+const MIN_HIT = 50;
 /* the set's last answer decides; every set ends in a turn. The last set's turn is the final strike, played before the results */
 const roundDone = () => S.rq >= ROUND || S.q >= QS.length - 1;
 const turnDue = () => roundDone();
@@ -2414,12 +2438,10 @@ function answer(i) {
 }
 /* the end of a round: a short result beat, then your turn (3+ right) or the next round. A perfect round adds bonus land */
 function roundEnd() {
-  const right = S.bars, last = S.q >= QS.length - 1;
-  S.tier = tierOf(right, S.rq); S.tierOf = S.rq; S.tierRight = right; S.hitAmt = hitOf(right);
+  const right = S.bars;
+  S.tier = tierOf(right, S.rq); S.tierOf = S.rq; S.tierRight = right; S.hitAmt = hitOf(right) || MIN_HIT;
   logEv({ t: 'round', right, tier: S.tier });
-  /* the last set with nothing right has no final strike (a shield is no use after the last question) */
-  if (!right && last) { S.bars = 0; S.rq = 0; S.marks = []; nextQuestion(); return; }
-  announce(right ? `${right} of ${S.rq} right. Your strike takes ${S.hitAmt} from each player it hits.` : `${right} of ${S.rq} right. Shield only.`);
+  announce(`${right} of ${S.rq} right. Your strike takes ${S.hitAmt} from each player it hits.`);
   openSky();
 }
 /* the next question swaps into the same container; it never leaves the screen between questions */
@@ -4608,7 +4630,8 @@ const logEv = ev => { const e = { ...ev, q: S.q, i: S.log.length }; S.log.push(e
 const SAVES = ['brokeTargetShield', 'absorbed', 'deflected'];
 function flightLog() {
   const st = S.log.filter(e => e.t === 'strike');
-  const landed = st.filter(e => e.att === 'Maya' && e.outcome === 'struckTarget').length;
+  /* one blast logs one entry per ship it hits; count the shots, not the ships (a double hit is one strike landed) */
+  const landed = new Set(st.filter(e => e.att === 'Maya' && e.outcome === 'struckTarget').map(e => e.shot ?? 'e' + e.i)).size;
   const saved = st.filter(e => e.vic === 'Maya' && SAVES.includes(e.outcome)).length;
   const paybacks = st.filter(e => e.att === 'Maya' && e.payback).length;
   /* the biggest single change to your power from one strike, either way */
@@ -4778,6 +4801,8 @@ function resetGame() {
   CQ.q = []; CQ.busy = false; PL.open = false; PL.struck = false; S.leaving = false;
   for (const e of ['#ew-l', '#ew-r']) $(e).className = 'edgewarn ' + e.slice(-1);
   G.classList.remove('busy');
+  /* the end map leaves the battlefield's classes on; without this the first set after Play again had no cockpit */
+  G.classList.remove('wide', 'skyview', 'warp', 'scanning', 'pitaim', 'shieldonly', 'finalturn');
   CAM.tw = null; CAM.z = 1;
   GEO.ww = 0; GEO.uiH = 0;
   setPhase('question');
@@ -6145,14 +6170,14 @@ body.rm .mapv .wrap{transition:none}
     if (!P.rm) { window.JUICE?.missile(M, me, p, fall); baseEl('Maya')?.classList.add('recoil'); later(() => baseEl('Maya')?.classList.remove('recoil'), 400); }
     later(() => {
       window.SFX?.play('hit'); window.JUICE?.impact(M, t, b, p);
-      boomAt(p.x, p.y, (mode === 'single' ? M.cw * .9 : t.j ? M.cw * 2.2 : M.cw * 3.2) * ((S.hitAmt || P_HIT) >= 500 ? 1.2 : (S.hitAmt || P_HIT) <= 100 ? .75 : 1));
+      boomAt(p.x, p.y, (mode === 'single' ? M.cw * .9 : t.j ? M.cw * 2.2 : M.cw * 3.2) * ((S.hitAmt || P_HIT) >= 500 ? 1.2 : (S.hitAmt || P_HIT) < 100 ? .45 : (S.hitAmt || P_HIT) <= 100 ? .75 : 1));
       if (!P.rm) classFor(M.el, 'shake', 420);
-      const hit = [], blocked = [];
+      const hit = [], blocked = [], shot = S.shots = (S.shots || 0) + 1;
       b.who.forEach(w => {
         const amt = w.amt, sh = shieldOf(w.nm), bp = baseXY(w.nm);
         if (sh && sh.type !== 'stealth') { useShield(w.nm); blocked.push(w.nm); floatTag('Blocked', bp.x, bp.y - 30, 'blk'); }
         else { setPw(w.nm, pw(w.nm) - amt); hit.push(`${w.nm} −${amt}`); floatTag(`−${amt}`, bp.x, bp.y - 30, 'big'); const be = baseEl(w.nm); if (be) { const dx = bp.x - p.x, dy = bp.y - p.y, d = Math.hypot(dx, dy) || 1; be.style.setProperty('--kx', (dx / d * 14).toFixed(1) + 'px'); be.style.setProperty('--ky', (dy / d * 14).toFixed(1) + 'px'); be.classList.remove('knock'); void be.offsetWidth; be.classList.add('knock'); later(() => be.classList.remove('knock'), 700); } }
-        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt } });
+        logEv({ t: 'strike', att: 'Maya', vic: w.nm, variant: 'bomb', shot, outcome: sh ? 'brokeTargetShield' : 'struckTarget', d: sh ? {} : { [w.nm]: -amt } });
         remember('Maya', w.nm, !sh);
       });
       later(() => { sizes(); drawTrails(); }, 250);
@@ -6568,6 +6593,8 @@ body.rm .mapv.scan .wrap,body.rm .mapv .pingring,body.rm .mapv .scanlabel{animat
     const M = window.MAPB; if (!M?.el || !S) return;
     const now = S.briefing ? 'off' : S.phase === 'question' ? 'mini' : 'full';
     if (P.rm && now === 'full') G.classList.add('wide');
+    /* the battlefield is never wide while you answer. With reduced motion nothing else took it off */
+    if (now === 'mini') G.classList.remove('wide');
     if (now !== was) { if (now === 'full' && was && !P.rm) {
       /* 0–0.9 s: "FULLY CHARGED" while the radar stays small; 0.9–1.6 s: it opens up, empty; then the search; cards when it's done */
       /* the radar stays as it is (small, with its contents) during the alarm; then it empties and opens as the frame pulls back */
@@ -10063,7 +10090,10 @@ body.st2.teal .mapv .ftip,body.st2.teal .ftue-card{background:rgba(3,26,32,.96)}
     let c = m.wrap.querySelector('.lcrown'); if (!c) { c = document.createElement('i'); c.className = 'lcrown'; c.innerHTML = CROWN; m.wrap.appendChild(c); }
     c.hidden = !lead || !!m.ended || !!S.ftue || S.phase === 'end';
     if (lead) { const p = m.baseXY(lead), r = m.cr.get(lead) || 0; c.style.left = p.x + 'px'; c.style.top = (p.y - r) + 'px'; }
-    const rank = 1 + all.filter(n => pw(n) > pw('Maya')).length, bd = m.wrap.querySelector('.base.me .qbadge');
+    /* the tag shows the board's number, so the two can never disagree. It counted on its own, leaving out classmates whose
+       game had ended and ignoring the board's hold, and read #19 beside a board reading 20th */
+    const held = parseInt(document.querySelector('#mypos .rk2')?.textContent, 10);
+    const rank = held > 0 ? held : 1 + S.mates.filter(x => x.power > S.power).length, bd = m.wrap.querySelector('.base.me .qbadge');
     if (bd) { let k = bd.querySelector('.rk'); if (!k) { k = document.createElement('i'); k.className = 'rk'; bd.appendChild(k); } const s = '#' + rank; if (k.textContent !== s) k.textContent = s; k.classList.toggle('one', rank === 1 && !!lead); k.hidden = !all.some(n => pw(n) > 0); }
   }, 200);
 
@@ -10191,26 +10221,24 @@ html body .game #ck .ck-btn > .tierlab.tierlab{position:absolute!important;top:1
 <script>
 (() => {
   const BOLT = on => `<svg class="${on ? 'on' : ''}" viewBox="0 0 24 24"><path d="M13.5 2 L5 13.5 h6 L9.5 22 L19 9.5 h-6 Z" fill="#ffb34a" stroke="#7a3d00" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
-  const DOME = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2.5 L20 6 V11.5 C20 16.5 16.5 20 12 21.5 C7.5 20 4 16.5 4 11.5 V6 Z" fill="#4f8dff" stroke="#cfe0ff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   let lab = null;
   const drop = () => { if (!lab) return; lab.remove(); lab = null; };
   const _os = window.openSky;
   window.openSky = function () {
     const tier = S.tier ?? 2, of = S.tierOf || ROUND, right = S.tierRight ?? of;
-    G.classList.toggle('shieldonly', tier === 0);
+    /* no Shield-only turn any more: nothing right still strikes, at MIN_HIT (2026-11-23) */
+    G.classList.remove('shieldonly');
     const r = _os.apply(this, arguments);
     drop();
-    const card = document.getElementById(tier === 0 ? 'ck-shield' : 'ck-strike');
+    const card = document.getElementById('ck-strike');
     if (S.phase === 'sky' && S.mates.length && card) {
       lab = document.createElement('span'); lab.className = 'tierlab t' + tier; lab.setAttribute('aria-hidden', 'true');
-      const Zn = ZONES().length, icons = tier === 0 ? DOME : `<span class="bolts">${ZONES().map((v, n) => BOLT(n < right).replace('<svg', `<svg data-z="${3 - Zn + n + 1}"`)).join('')}</span>`;
-      lab.innerHTML = tier === 0 ? `${icons}<b>Shield only</b><small>${right}/${of} right</small>` : `${icons}<b>${S.hitAmt >= 500 ? 'MAX' : 'Power'}</b>`;
+      const Zn = ZONES().length, icons = `<span class="bolts">${ZONES().map((v, n) => BOLT(n < right).replace('<svg', `<svg data-z="${3 - Zn + n + 1}"`)).join('')}</span>`;
+      lab.innerHTML = `${icons}<b>${S.hitAmt >= 500 ? 'MAX' : tier === 0 ? 'Low' : 'Power'}</b>`;
       card.appendChild(lab);
     }
     return r;
   };
-  /* Shield only: the strike key does nothing */
-  addEventListener('keydown', e => { if (G.classList.contains('shieldonly') && S.phase === 'sky' && (e.key === 'l' || e.key === 'L')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   /* back to questions: the set starts fresh */
   let ph = null;
   setInterval(() => { if (!S) return; if (S.phase === 'question' && ph === 'sky') { G.classList.remove('shieldonly'); S.tier = null; drop(); } ph = S.phase; }, 120);
@@ -10862,7 +10890,7 @@ body.rm .mapv .base .st2ship{animation:none!important}
 <script>
 (() => {
   /* how far a strike knocks a land, in squares, by its strength */
-  const KNOCK = amt => amt >= 500 ? .9 : amt >= 300 ? .6 : .35;
+  const KNOCK = amt => amt >= 500 ? .9 : amt >= 300 ? .6 : amt >= 100 ? .35 : .15;
   function moveBases(M) { M.wrap.querySelectorAll('.base').forEach(b => { const p = M.baseXY(b.dataset.n); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; }); }
   /* a strike sends the lands it hits sliding away from the blast, like pucks on a table: they glide, slow down,
      and bounce off the lands they run into (which glide on in turn), then settle (feedback pass 2026-11-13) */
@@ -11072,6 +11100,8 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
 .fin .me .ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(45,212,191,.16),rgba(45,212,191,.04) 70%);box-shadow:inset 0 0 0 3px #2dd4bf,0 0 40px rgba(45,212,191,.35)}
 .fin.first .me .ring{box-shadow:inset 0 0 0 3px #ffcf3a,0 0 46px rgba(255,207,58,.45);background:radial-gradient(circle,rgba(255,207,58,.16),rgba(255,207,58,.03) 70%)}
 .fin .me img.ship{position:relative;width:132px;rotate:-14deg;filter:drop-shadow(0 0 14px rgba(45,212,191,.6));animation:finFloat 3s ease-in-out infinite alternate}
+/* the class ship in your gold, the same shift the opening uses (2026-11-23; it was the retired painted hero) */
+.fin .me img.ship.geo{width:150px;filter:hue-rotate(-150deg) saturate(1.5) brightness(1.06) drop-shadow(0 0 14px rgba(255,190,70,.7))}
 @keyframes finFloat{to{translate:0 -6px;rotate:-10deg}}
 .fin .me .crown{position:absolute;top:-34px;left:50%;width:62px;translate:-50% 0;filter:drop-shadow(0 4px 10px rgba(255,190,40,.6))}
 .fin .me .crown svg{width:100%;display:block}
@@ -11197,7 +11227,10 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
   function relaxAll(M) {
     const all = [...M.pos.keys()], cw = M.cw, ch = M.ch, W = M.cols * cw, H = M.rows * ch, idx = nm => all.indexOf(nm);
     const P0 = new Map(all.map(nm => [nm, { ...M.baseXY(nm) }])), R = nm => (M.cr?.get(nm) || cw * .3);
-    const clamp = (nm, p) => { const r = R(nm); p.x = Math.max(r + 14, Math.min(W - r - 14, p.x)); p.y = Math.max(r + 40, Math.min(H - r - 30, p.y)); };  /* room for the name tag under each land */
+    /* the bottom keeps clear of the cockpit's dash and the keys on it, the same 172 the flight keeps. With 30 here,
+       ships opened behind the keys and then jumped up when the flight started (the 1st place orbit among them).
+       172 since the cockpit stopped zooming out on your turn (2026-11-23): its dash is always in view now */
+    const clamp = (nm, p) => { const r = R(nm); p.x = Math.max(r + 14, Math.min(W - r - 14, p.x)); p.y = Math.max(r + 40, Math.min(H - r - 172, p.y)); };  /* room for the name tag under each land */
     all.forEach(nm => clamp(nm, P0.get(nm)));
     for (let it = 0; it < 40; it++) { let any = false;
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], pa = P0.get(a), pb = P0.get(b);
@@ -11273,11 +11306,13 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
       { n: f.landed, l: f.landed === 1 ? 'Strike landed' : 'Strikes landed' },
       { n: who, l: who === 1 ? 'Player hit' : 'Players hit' },
       { n: f.saved, l: f.saved === 1 ? 'Shield save' : 'Shield saves' },
-      f.swing ? { n: fmtD(f.swing), l: 'Biggest swing', c: f.swing < 0 ? 'neg' : 'pos' } : null,
+      /* never a negative "biggest swing" on the end card: an earlier rule hid it (.fl-tile.sw:has(.neg)), but that
+         rule targets the older card's markup and never reached this one */
+      f.swing > 0 ? { n: fmtD(f.swing), l: 'Biggest swing', c: 'pos' } : null,
     ].filter(Boolean);
     const crown = place === 1 ? `<span class="crown">${document.querySelector('.dcrown svg')?.outerHTML || '<svg viewBox="0 0 48 34"><path d="M3 30 L6 8 L16 18 L24 3 L32 18 L42 8 L45 30 Z" fill="#ffd65a" stroke="#8a4a00" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="3" r="3" fill="#fff3c4"/></svg>'}</span>` : '';
     $('#story').innerHTML = `<div class="fin${place === 1 ? ' first' : ''}" role="group" aria-label="Game over">
-      <div class="me" style="--i:0"><i class="ring"></i><img class="ship" src="assets/spacetime/ship-hero.png" alt="">${crown}</div>
+      <div class="me" style="--i:0"><i class="ring"></i><img class="ship geo" src="assets/spacetime/ship-geo.svg" alt="">${crown}</div>
       <div class="hd" style="--i:1"><p class="k">${place === 1 ? 'BIGGEST ORBIT IN SPACE' : 'MISSION COMPLETE'}</p><h2 id="st-title" tabindex="-1">${rsOrd(place)}<small>of ${n}</small></h2>
         <p class="pts">${fmtP(S.power)} points<span class="ttl">★ ${f.title}</span></p></div>
       <ul class="stats" style="--i:2">${stats.map(s => `<li class="${s.c || ''}"><b>${s.n}</b><span>${s.l}</span></li>`).join('')}</ul>
@@ -11360,7 +11395,15 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
 .celeb.blk{background:linear-gradient(180deg,rgba(10,24,70,.94),rgba(6,14,44,.94));box-shadow:inset 0 0 0 2px #6fa8ff,0 0 30px rgba(80,140,255,.4)}
 .celeb.blk .k{background:linear-gradient(180deg,#fff,#cfe0ff);-webkit-background-clip:text;background-clip:text}
 .celeb.blk .sub{color:#a9c6ff}
+/* a full-power hit reads in gold, and the banner lands harder (2026-11-23) */
+.celeb.max{background:linear-gradient(180deg,rgba(74,40,4,.95),rgba(40,18,2,.95));box-shadow:inset 0 0 0 2px #ffcf4a,0 0 56px rgba(255,190,60,.6),0 12px 30px rgba(0,0,0,.4)}
+.celeb.max .k{background:linear-gradient(180deg,#fffbe6,#ffd04a);-webkit-background-clip:text;background-clip:text}
+.celeb.max .sub{color:#ffd98a}
+.celeb.max .gain{color:#ffe08a;text-shadow:0 0 18px rgba(255,180,40,.85)}
+.celeb.max .avs > *{box-shadow:0 0 0 2px #ffcf4a}
 .celeb{animation:cbIn .5s cubic-bezier(.2,1.3,.3,1) both}
+.celeb.max:not(.out){animation:cbInMax .62s cubic-bezier(.2,1.6,.3,1) both}
+@keyframes cbInMax{0%{opacity:0;scale:1.9}55%{opacity:1;scale:.94}100%{scale:1}}
 .celeb.out{animation:cbOut .4s ease-in forwards}
 @keyframes cbIn{from{opacity:0;scale:.6;translate:-50% -12px}}
 @keyframes cbOut{to{opacity:0;scale:.92;translate:-50% -10px}}
@@ -11400,7 +11443,10 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
   };
 
   /* ---------- 1. the opening: your class is a fleet, every ship holds land, biggest land wins ---------- */
-  let introOff = false, played = false;
+  /* retired (2026-11-23): the current opening is built further down and wraps this one. On Play again it passes the call
+     down to here, and with played still false this used to replay the old fleet opening. Starting it as played means a
+     replay gets the short start screen ("Claim the biggest orbit", 3-2-1) instead */
+  let introOff = false, played = true;
   const _io = window.__intro; window.__intro = on => { introOff = !on; };
   /* one tutorial only: the five-beat map intro is retired; this opening goes straight to the first question */
   _io(false);
@@ -11501,27 +11547,33 @@ html body .game[data-phase=end] .story.story{display:flex;align-items:center;jus
     const pos = nm => { const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`); return b ? toG(b.getBoundingClientRect()) : null; };
     const pts = hitN.map(pos).filter(Boolean), c = pts.length ? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length } : { x: G.offsetWidth / 2, y: G.offsetHeight / 2 };
     if (hits) sfx.impact(); else sfx.blocked();
-    if (!P.rm && hits) {
+    /* the default strike (nothing right) lands without the flash, the push-in or the fanfare: one small ring per ship hit,
+       so the step up to a charged strike is felt (2026-11-23) */
+    const weak = M.el.dataset.strike === 'min';
+    if (!P.rm && hits && weak) pts.forEach((p, i) => ring(p, i * 70));
+    if (!P.rm && hits && !weak) {
       /* a beat of hit-stop: a flash at the blast, the view pushes in, every ship hit flares and sends out a ring */
       const fl = document.createElement('i'); fl.className = 'cflash'; fl.style.setProperty('--x', c.x + 'px'); fl.style.setProperty('--y', c.y + 'px'); G.appendChild(fl);
       fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }).onfinish = () => fl.remove();
-      M.el.animate([{ scale: 1, filter: 'brightness(1.6) saturate(1.3)' }, { scale: 1.04, filter: 'none', offset: .18 }, { scale: 1 }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      /* the push-in only. It also brightened the whole battlefield, which read as every orbit flashing, not just the ones hit */
+      M.el.animate([{ scale: 1 }, { scale: 1.04, offset: .18 }, { scale: 1 }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.3,1)' });
       pts.forEach((p, i) => { ring(p, i * 70); ring(p, 160 + i * 70); });
       hitN.forEach(nm => { const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`); if (b) { b.classList.add('cstruck'); setTimeout(() => b.classList.remove('cstruck'), 520); } });
     }
     const k = !hits ? 'Blocked' : hits === 1 ? 'Direct hit' : hits === 2 ? 'Double hit' : hits === 3 ? 'Triple hit' : `${hits} hits`;
     const sub = !hits ? `${blocked.length > 1 ? 'Their shields' : 'Their shield'} held` : blocked.length ? `${blocked.length} shielded` : hitN.length === 1 ? hitN[0] : `${hitN.length} players hit`;
-    const ban = document.createElement('div'); ban.className = 'celeb' + (hits ? '' : ' blk'); ban.setAttribute('role', 'status');
+    const ban = document.createElement('div'); ban.className = 'celeb' + (hits ? '' : ' blk') + (hits && M.el.dataset.strike === 'max' ? ' max' : ''); ban.setAttribute('role', 'status');
     ban.innerHTML = `${hits ? `<span class="avs">${hitN.slice(0, 4).map(nm => avHTML(nm, '')).join('')}</span>` : ''}<span><span class="k">${k}</span><span class="sub">${sub}</span></span>${hits ? `<span class="gain">−0</span>` : ''}`;
     setTimeout(() => {
       G.appendChild(ban); announce?.(hits ? `${k}! ${fmtP(gain)} taken off ${hitN.length === 1 ? hitN[0] : hitN.length + ' players'}.` : `Blocked. ${sub}.`);
       if (!hits) { setTimeout(() => ban.classList.add('out'), 2000); setTimeout(() => ban.remove(), 2450); return; }
-      sfx.fanfare(hits);
+      if (!weak) sfx.fanfare(hits);
       /* the damage counts up (it comes off them; it does not come to you) */
       const g = ban.querySelector('.gain'), steps = P.rm ? 1 : 14;
       for (let i = 1; i <= steps; i++) setTimeout(() => { g.textContent = '−' + fmtP(Math.round(gain * i / steps)); if (i < steps) sfx.tick(i); }, 260 + i * 45);
       setTimeout(() => ban.classList.add('out'), 2900); setTimeout(() => ban.remove(), 3350);
-    }, P.rm ? 0 : 360);
+    /* the banner waits until the rings have cleared, so the hit reads first and the score after it */
+    }, P.rm ? 0 : 760);
   }
   const hookMBP = () => { const B = window.MBP; if (!B?.result) return setTimeout(hookMBP, 300); if (B.__celeb) return; B.__celeb = true;
     const _r = B.result; B.result = function (hits, lost, blocked) { const r = _r.apply(this, arguments); try { celebrate(hits, lost, blocked || []); } catch (e) { console.warn(e); } return r; }; };
@@ -11599,8 +11651,9 @@ html body.st2 .game.wide .mapv .wrap .base .st2ship{rotate:var(--hd,-20deg)!impo
       { let da = Math.atan2(Math.sin(v.ta - v.a), Math.cos(v.ta - v.a)); v.a += da * Math.min(1, .38 * dt); }
       /* turn back from the edges (the same margins as the layout: room for name tags and the HUD) */
       /* the field keeps clear of what sits over it: the meter and the rank chip along the top, and the two
-         buttons at the bottom. Ships used to drift under them and get clipped */
-      const x0 = b.r + 26, x1 = W - b.r - 26, y0 = b.r + 64, y1 = H - b.r - (G.classList.contains('wide') && document.querySelector('#ck:not([hidden])') ? 128 : 40), m = 110;
+         buttons at the bottom. Ships used to drift under them and get clipped. Since the cockpit stays put on your turn
+         (2026-11-23) its dash is in view while you aim too, so the bottom margin no longer drops when the keys go */
+      const x0 = b.r + 26, x1 = W - b.r - 26, y0 = b.r + 64, y1 = H - b.r - (G.classList.contains('wide') ? 172 : 40), m = 110;
       /* the edges and the neighbours push proportionally, so a ship leans away long before it would arrive,
          instead of flinching at a line */
       let sx = 0, sy = 0;
@@ -11810,7 +11863,7 @@ html body.st2 #st2hud .fill i.rbf{animation:rbFlash .42s ease-out}
   }
 
   /* ---------- 3. what you bring ---------- */
-  const WORD = { 3: 'Max power', 2: 'Charged', 1: 'Charged', 0: 'No charge' };
+  const WORD = { 3: 'Max power', 2: 'Charged', 1: 'Charged', 0: 'Low power' };
   function declare() {
     const right = Math.max(0, Math.min(ROUND, S.tierRight ?? 0)), amt = S.hitAmt || 0, t = right >= ROUND ? 3 : right === 0 ? 0 : right >= 2 ? 2 : 1;
     const el = document.createElement('div'); el.className = 'pwup t' + t; el.setAttribute('role', 'status');
@@ -11818,7 +11871,7 @@ html body.st2 #st2hud .fill i.rbf{animation:rbFlash .42s ease-out}
     G_.appendChild(el); G_.classList.add('powerup');
     if (!P.rm) { const w = document.createElement('i'); w.className = 'pwave' + (amt ? '' : ' c'); G_.appendChild(w); setTimeout(() => w.remove(), 800); }
     announce?.(amt ? `${WORD[t]}. Your strike takes ${amt} off each player it hits.` : 'No charge. Shield only.');
-    if (amt) { const ch = t === 3 ? [523.3, 659.3, 784, 1046.5, 1318.5] : t === 2 ? [523.3, 659.3, 784, 1046.5] : [523.3, 659.3, 784];
+    if (amt) { const ch = t === 3 ? [523.3, 659.3, 784, 1046.5, 1318.5] : t === 2 ? [523.3, 659.3, 784, 1046.5] : t === 1 ? [523.3, 659.3, 784] : [523.3, 659.3];
       ch.forEach((f, i) => { tn(f, { t: i * .065, d: .6, v: .1 }); tn(f * 2, { t: i * .065, d: .3, v: .025, type: 'sine' }); });
       if (t === 3) { tn(1046.5, { t: .4, d: 1.1, v: .09 }); tn(1568, { t: .4, d: 1.1, v: .07 }); }
       noise(0, .25, .12, 2600);
@@ -12025,7 +12078,9 @@ body.rm .tclk.hot,body.rm .tclk{animation:none!important}
     if (!x || !x.classList.contains('on') || !M.aim) return false;
     const r = x.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     M.el.dispatchEvent(new MouseEvent('click', { clientX: cx, clientY: cy, bubbles: true }));
-    return true;
+    /* a shot only counts if it left. On a spot the ships have drifted out of, the click just re-aims, and the clock
+       used to start again from 30 seconds, so the turn could go round forever */
+    return !!M.busy;
   }
   function out(mode) {
     if (mode === 'choose') { announce?.('Out of time. Shield.'); document.getElementById('ck-shield')?.click(); return; }
@@ -12594,10 +12649,10 @@ html body.st2 .game.cq #ck .tierlab{display:none!important}
     const right = Math.max(0, Math.min(ROUND, S.tierRight ?? 0));
     [...p.children].forEach((c, i) => { c.style.display = i < ROUND ? '' : 'none'; c.classList.toggle('on', i < right); });
     k.classList.toggle('full', right >= ROUND && right > 0);
-    k.classList.toggle('none', !right);
-    const amt = S.hitAmt || 0;
-    k.setAttribute('aria-label', amt ? `Strike. ${right} of ${ROUND} right, so it takes ${amt} points off each ship it hits. Key L.`
-      : 'Strike. No charge this round. Key L.');
+    /* never dimmed now: with nothing right the key still fires, at the default power, and its empty cells say so */
+    k.classList.remove('none');
+    const amt = S.hitAmt || MIN_HIT;
+    k.setAttribute('aria-label', `Strike. ${right} of ${ROUND} right, so it takes ${amt} points off each ship it hits. Key L.`);
   }, 150);
 })();
 </script>
@@ -13140,6 +13195,33 @@ html body .mapv[data-strike="lo"] .cell.flash{animation-duration:.34s!important;
 html body .mapv[data-strike="max"] .cell.flash{animation:cellFlashMax .72s ease-out var(--fd) both!important}
 @keyframes cellFlashMax{0%{background:rgba(255,252,240,.95)}45%{background:rgba(255,180,90,.5)}100%{background:rgba(255,107,85,0)}}
 
+/* ---- a fourth step below "lo" (2026-11-23): the default strike a set with nothing right still gets.
+   A hairline beam, a small puff, one faint ring, and the field does not move. It lands, and it is clearly the least
+   a strike can be, so one right answer (a thin beam, a ring, a nudge) reads as a step up from it ---- */
+html body .mapv[data-strike="min"] .lz-charge{width:18px!important;height:18px!important;margin:-9px 0 0 -9px!important;opacity:.55}
+html body.st2 .mapv[data-strike="min"] .lz-beam{height:5px!important;margin-top:-2.5px!important;opacity:.5!important}
+html body .mapv[data-strike="min"] .lz-beam{height:2px!important;margin-top:-1px!important;opacity:.55!important}
+html body .mapv[data-strike="min"] .mb-wave{border-width:1.5px!important;opacity:.4;box-shadow:none!important;animation-duration:.38s!important}
+html body .mapv[data-strike="min"] .mb-wave + .mb-wave{display:none}
+html body .mapv[data-strike="min"] .mb-boom{opacity:.55}
+html body .mapv[data-strike="min"].punch .wrap,html body .mapv[data-strike="min"].shake{animation:none!important}
+html body .mapv[data-strike="min"] .cell.flash{animation-duration:.22s!important;opacity:.45}
+/* the number over each ship hit steps with the strike too */
+html body .mapv[data-strike="min"] .mb-dmg.big{scale:.62}
+html body .mapv[data-strike="lo"] .mb-dmg.big{scale:.8}
+html body .mapv[data-strike="max"] .mb-dmg.big{scale:1.3}
+
+/* ---- full power, louder (2026-11-23): the camera punches in on the hit itself rather than the middle of the field,
+   a white flash covers the whole screen for a third of a second, gold sparks fly further than the shards, and a
+   second gold ring follows the first like an aftershock. All of it is opacity and transform, so it composites ---- */
+.st-white{position:absolute;inset:0;z-index:60;pointer-events:none;background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),#fffdf4,rgba(255,236,190,.85) 45%,rgba(255,214,140,.6));
+  opacity:0;animation:stWhite .34s ease-out forwards}
+@keyframes stWhite{0%{opacity:0}14%{opacity:.5}100%{opacity:0}}
+.st-shard.gold{width:5px;height:5px;margin:-2.5px 0 0 -2.5px;background:linear-gradient(90deg,#fff6c8,rgba(255,196,60,0));
+  box-shadow:0 0 10px rgba(255,200,70,1);animation-duration:.95s}
+.mb-wave.st-after{border-width:3px!important;border-color:#ffd25a!important;opacity:.85;
+  box-shadow:0 0 30px rgba(255,200,80,.8)!important;animation:waveOut 1.1s cubic-bezier(.15,.75,.3,1) .38s forwards!important}
+
 /* ---- and at full power, the screen itself ---- */
 html body.st2 .game .strikerim{position:absolute;inset:0;z-index:59;pointer-events:none;opacity:0;
   background:
@@ -13150,13 +13232,27 @@ html body.st2 .game .strikerim{position:absolute;inset:0;z-index:59;pointer-even
 html body.st2 .game.bigstrike .strikerim{animation:strikeRim .8s cubic-bezier(.2,.7,.3,1)}
 @keyframes strikeRim{0%{opacity:0}12%{opacity:1}46%{opacity:.6}100%{opacity:0}}
 @media (prefers-reduced-motion: reduce){
-  html body.st2 .game.bigstrike .strikerim,.st-shard,.st-muzzle,.st-flash{animation:none!important;display:none!important}}
+  html body.st2 .game.bigstrike .strikerim,.st-shard,.st-muzzle,.st-flash,.st-white,.mb-wave.st-after{animation:none!important;display:none!important}}
 </style>
 <script>
 (() => {
   /* the meter's three steps, read from the damage the turn earned: 100 / 300 / 500 */
-  const step = () => { const a = (typeof S !== 'undefined' && S && S.hitAmt) || 0; return a >= 500 ? 'max' : a >= 300 ? 'mid' : 'lo'; };
+  /* four steps since 2026-11-23: 'min' is the default strike a set with nothing right still gets */
+  const step = () => { const a = (typeof S !== 'undefined' && S && S.hitAmt) || 0; return a >= 500 ? 'max' : a >= 300 ? 'mid' : a >= 100 ? 'lo' : 'min'; };
   const mark = () => { const M = window.MAPB; const s = step(); if (M && M.el) M.el.dataset.strike = s; return s; };
+  /* the sound steps with the strike too (2026-11-23): the default strike fires and lands quieter and higher, and a
+     full-power hit lands with a deeper second boom under it and a rising chime after it. Only your own strike, which
+     is the one moment the battlefield is open and you are aiming */
+  const hookSnd = setInterval(() => { const X = window.SFX; if (!X?.play || X.__steps) return; X.__steps = 1; clearInterval(hookSnd);
+    const p0 = X.play;
+    X.play = function (k, o) {
+      const mine = (k === 'fire' || k === 'hit') && window.MAPB?.el?.classList.contains('aiming'), s = mine ? step() : null;
+      if (s === 'min') return p0.call(this, k, { ...(o || {}), vol: .45, rate: 1.25 });
+      const r = p0.call(this, k, o);
+      if (s === 'max' && k === 'hit') { p0.call(this, 'hit', { vol: 1.1, rate: .6 }); setTimeout(() => p0.call(X, 'passed'), 260); }
+      return r;
+    };
+  }, 200);
   /* the rim that only a full-power strike lights */
   setInterval(() => {
     const g = document.querySelector('.game'); if (!g || !document.body.classList.contains('st2')) return;
@@ -13199,6 +13295,26 @@ html body.st2 .game.bigstrike .strikerim{animation:strikeRim .8s cubic-bezier(.2
       fl.style.setProperty('--fx', (p.x / (bx.width || 1) * 100).toFixed(1) + '%');
       fl.style.setProperty('--fy', (p.y / (bx.height || 1) * 100).toFixed(1) + '%');
       M.wrap.appendChild(fl); setTimeout(() => fl.remove(), 520);
+      /* full power, louder (2026-11-23): the punch-in is centred on the hit */
+      M.wrap.style.transformOrigin = `${p.x}px ${p.y}px`; setTimeout(() => { M.wrap.style.transformOrigin = ''; }, 700);
+      /* gold sparks that fly further than the shards */
+      for (let i = 0; i < 12; i++) {
+        const sp = document.createElement('i'); sp.className = 'st-shard gold';
+        sp.style.left = p.x + 'px'; sp.style.top = p.y + 'px';
+        sp.style.setProperty('--a', (i * 30 + 23) + 'deg');
+        sp.style.setProperty('--d', Math.round(M.cw * (2.6 + Math.random() * 1.4)) + 'px');
+        M.wrap.appendChild(sp); setTimeout(() => sp.remove(), 1000);
+      }
+      /* an aftershock: a gold ring behind the others */
+      const af = document.createElement('i'); af.className = 'mb-wave st-after';
+      af.style.left = p.x + 'px'; af.style.top = p.y + 'px'; af.style.setProperty('--wr', (M.cw * 6.4) + 'px');
+      M.wrap.appendChild(af); setTimeout(() => af.remove(), 1600);
+      /* a white flash over the whole screen, brightest at the hit */
+      const gw = document.querySelector('.game');
+      if (gw) { const wh = document.createElement('i'); wh.className = 'st-white'; const gb = gw.getBoundingClientRect();
+        wh.style.setProperty('--fx', ((bx.left + p.x - gb.left) / (gb.width || 1) * 100).toFixed(1) + '%');
+        wh.style.setProperty('--fy', ((bx.top + p.y - gb.top) / (gb.height || 1) * 100).toFixed(1) + '%');
+        gw.appendChild(wh); setTimeout(() => wh.remove(), 380); }
       /* and the edge of the screen */
       const g = document.querySelector('.game');
       if (g) { g.classList.remove('bigstrike'); void g.offsetWidth; g.classList.add('bigstrike');
@@ -13360,7 +13476,9 @@ html body.st2 .game.bigstrike .strikerim{animation:strikeRim .8s cubic-bezier(.2
      It keeps the same overlay and the same classes, so every style above and before it still applies */
   const BOLT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#ffd65a"/></svg>';
   const _brief = window.brief;
-  let played = false;
+  /* retired (2026-11-23): replaced by the first-time intro at the end of the file, which wraps this one. Starting
+     as played means it only ever passes the call on, so Play again still gets the short start screen */
+  let played = true;
   window.brief = function () {
     if (played || P.rm || /teacher/.test(location.hash) || document.readyState !== 'complete') return _brief.apply(this, arguments);
     played = true; S.briefing = true; G.classList.add('briefing');
@@ -14886,6 +15004,694 @@ html body.st2 .qa.boardin::before{animation:none}
   html body.st2 .qa.qmsg .q-card h1,html body.st2 .qa.qmsg .ans{animation:none!important;opacity:1!important}
   html body.st2 .game.cq .qa.scrin::after,html body.st2 .game.cq .qa.scrin::before{animation:none!important}}
 </style>
+
+<style>
+/* ===== Target intel and the strike's payoff (2026-11-23) =====
+   A strike takes points off the ships it hits and gives the striker nothing, as in the live game, so in a class of
+   twenty a hit rarely moves the striker's own place, and the best moment in the game did nothing for the person
+   who made it. Nothing in the rules changes here. What changes is what you are told:
+   - while you aim, every ship in the blast shows its place and where it stands against you ("13TH · 2 ABOVE YOU"),
+     decoded in like a spy readout, so a target is a person in the race, not just a dot in a cluster
+   - under the blast, one line says what this shot would do for you if it lands ("19TH → 17TH", or the gap to the
+     player directly above you). Shields stay hidden: it says "if it lands", and a shield only shows when it holds
+   - after the hit, if your place went up, it is a moment of its own ("You climbed 19th → 17th, passed Omar");
+     if you hit the player directly above you and they are still ahead, the gap you closed is shown instead */
+.mapv .base .intel{position:absolute;left:50%;top:calc(100% + 34px);translate:-50% 0;z-index:6;white-space:nowrap;pointer-events:none;
+  font:400 10.5px/1 'Share Tech Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#a9ecff;
+  padding:4px 7px 4px 6px;border-radius:3px;background:rgba(3,12,30,.88);box-shadow:inset 0 0 0 1px rgba(110,220,255,.5),0 4px 10px rgba(0,0,0,.4)}
+.mapv .base .intel .ir,.mapv .base .intel .iv{display:inline;position:static;margin:0;padding:0;font:inherit;letter-spacing:inherit;background:none;box-shadow:none}
+.mapv .base .intel .ir{color:#fff}
+.mapv .base .intel.up{box-shadow:inset 0 0 0 1px rgba(255,208,90,.85),0 0 12px rgba(255,190,70,.35)}
+.mapv .base .intel.up .iv{color:#ffd65a}
+.mapv .base .intel.down .iv{color:#8fa6c8}
+.mapv .intel::before,.mapv .intelbox::before{content:'';display:inline-block;width:5px;height:5px;margin-right:6px;border-radius:50%;
+  background:currentColor;vertical-align:1px;animation:intelBlink 1.1s steps(2,jump-none) infinite}
+@keyframes intelBlink{50%{opacity:.15}}
+.mapv .intelbox{position:absolute;z-index:9;translate:-50% 0;display:none;white-space:nowrap;pointer-events:none;
+  font:400 12.5px/1 'Share Tech Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#a9ecff;
+  padding:7px 11px 7px 10px;border-radius:3px;background:rgba(3,12,30,.9);box-shadow:inset 0 0 0 1px rgba(110,220,255,.55),0 6px 16px rgba(0,0,0,.45)}
+.mapv .intelbox.on{display:block}
+.mapv .intelbox .k{color:rgba(150,215,245,.7);margin-right:9px}
+.mapv .intelbox b{font-weight:400;color:#fff}
+.mapv .intelbox.gain{color:#8dffbe;box-shadow:inset 0 0 0 1px rgba(120,255,180,.7),0 0 16px rgba(80,255,160,.25),0 6px 16px rgba(0,0,0,.45)}
+.mapv .intelbox.gain b{color:#c9ffe0}
+.mapv .intelbox.near b{color:#ffe29a}
+
+/* the payoff, under the result banner */
+.payoff{position:absolute;left:50%;top:164px;z-index:62;translate:-50% 0;display:flex;align-items:center;gap:12px;pointer-events:none;
+  padding:9px 18px 9px 12px;border-radius:12px;font-family:'Exo 2',sans-serif;color:#eafff2;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(6,46,30,.95),rgba(3,26,18,.95));box-shadow:inset 0 0 0 2px #4dff9a,0 0 34px rgba(60,255,150,.4),0 10px 24px rgba(0,0,0,.4);
+  animation:poIn .55s cubic-bezier(.2,1.5,.3,1) both}
+.payoff.out{animation:poOut .35s ease-in forwards}
+@keyframes poIn{0%{opacity:0;scale:1.6}60%{opacity:1;scale:.96}100%{scale:1}}
+@keyframes poOut{to{opacity:0;translate:-50% -8px}}
+.payoff .up{display:grid;place-items:center;min-width:44px;height:34px;padding:0 8px;border-radius:8px;background:#3dff8e;color:#04281a;
+  font:900 18px/1 'Orbitron','Exo 2',sans-serif;animation:poUp .5s cubic-bezier(.2,1.8,.3,1) .25s both}
+@keyframes poUp{0%{scale:.3;opacity:0}100%{scale:1;opacity:1}}
+.payoff .k{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#8dffbe}
+.payoff .v{display:block;margin-top:3px;font:900 22px/1 'Orbitron','Exo 2',sans-serif;letter-spacing:.02em;color:#fff}
+.payoff .v i{font-style:normal;color:#8dffbe;margin:0 6px}
+.payoff small{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#b9f5d2}
+.payoff.gap{background:linear-gradient(180deg,rgba(52,38,6,.95),rgba(30,20,2,.95));box-shadow:inset 0 0 0 2px #ffcf4a,0 0 30px rgba(255,190,60,.35),0 10px 24px rgba(0,0,0,.4)}
+.payoff.gap .k{color:#ffd98a}
+.payoff.gap .v i{color:#ffd98a}
+@media (prefers-reduced-motion: reduce){.mapv .intel::before,.mapv .intelbox::before,.payoff,.payoff .up{animation:none!important}}
+body.rm .mapv .intel::before,body.rm .mapv .intelbox::before,body.rm .payoff,body.rm .payoff .up{animation:none!important}
+</style>
+<script>
+(() => {
+  const ORD = n => rsOrd(n).toUpperCase();
+  const names = () => ['Maya', ...S.mates.map(m => m.name)];
+  const snapPts = () => Object.fromEntries(names().map(n => [n, n === 'Maya' ? S.power : (S.mates.find(m => m.name === n)?.power || 0)]));
+  /* the board's rule: one more than everyone with more points */
+  const rankIn = (nm, P) => 1 + names().filter(n => n !== nm && P[n] > P[nm]).length;
+  const list = a => a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a[0]}, ${a[1]} and ${a.length - 2} more`;
+  /* the player directly above you: the smallest score that is still more than yours */
+  const aboveOf = P => names().filter(n => n !== 'Maya' && P[n] > P.Maya).sort((a, b) => P[a] - P[b])[0] || null;
+
+  /* a spy readout decodes its text in, about 200 ms of noise resolving left to right */
+  const GLYPH = '01#%&*+=/<>?';
+  function setText(el, html) {
+    if (el.__h === html) return; el.__h = html; clearInterval(el.__t);
+    if (P.rm) { el.innerHTML = html; return; }
+    const plain = html.replace(/<[^>]+>/g, ''); let i = 0;
+    el.__t = setInterval(() => { i++;
+      if (i > 5) { clearInterval(el.__t); el.innerHTML = html; return; }
+      el.textContent = [...plain].map((c, k) => c === ' ' || c === '·' || k < plain.length * i / 5 ? c : GLYPH[(Math.random() * GLYPH.length) | 0]).join('');
+    }, 40);
+  }
+
+  let snap = null, box = null;
+  setInterval(() => {
+    const M = window.MAPB; if (!M?.wrap || typeof S === 'undefined' || !S) return;
+    const aiming = M.el.classList.contains('aiming') && !M.busy;
+    const hit = aiming ? [...M.wrap.querySelectorAll('.base.hit')].map(b => b.dataset.n).filter(n => n && n !== 'Maya') : [];
+    M.wrap.querySelectorAll('.base .intel').forEach(t => { if (!hit.includes(t.parentElement.dataset.n)) t.remove(); });
+    if (!box || !box.isConnected) { box = document.createElement('div'); box.className = 'intelbox'; box.setAttribute('aria-hidden', 'true'); M.wrap.appendChild(box); }
+    /* once the shot has left, keep what was true just before it: that is what the payoff is measured against */
+    if (!aiming || !hit.length) { box.classList.remove('on'); box.__h = null; return; }
+    const P0 = snapPts(), me = rankIn('Maya', P0), amt = S.hitAmt || MIN_HIT;
+    /* the place you are shown starts from the board's number, which holds while classmates' points move */
+    const held = parseInt(document.querySelector('#mypos .rk2')?.textContent, 10) || me;
+    snap = { P: P0, r0: me, held, hit, above: aboveOf(P0) };
+
+    /* each ship in the blast: its place, and nothing else. "4 above you" beside it was one reading too many
+       (designer, 2026-11-23); the place alone is the spy read */
+    hit.forEach(n => {
+      const b = M.wrap.querySelector(`.base[data-n="${CSS.escape(n)}"]`); if (!b) return;
+      let t = b.querySelector(':scope > .intel'); if (!t) { t = document.createElement('span'); t.className = 'intel'; t.setAttribute('aria-hidden', 'true'); b.appendChild(t); }
+      const r = rankIn(n, P0);
+      t.classList.remove('up', 'down');
+      /* directly under the pilot's name tag, so the name and the intel read as one card */
+      const qb = b.querySelector(':scope > .qbadge'); if (qb) t.style.top = (qb.offsetTop + qb.offsetHeight + 3) + 'px';
+      setText(t, `<span class="ir">${ORD(r)}</span>`);
+    });
+
+    /* what this shot would do for you, if it lands */
+    const P1 = { ...P0 }; hit.forEach(n => { P1[n] = Math.max(0, P1[n] - amt); });
+    const r1 = rankIn('Maya', P1), ab = snap.above;
+    let html, cls = '';
+    if (r1 < me) { cls = 'gain'; html = `<span class="k">If it lands</span><b>${ORD(held)} → ${ORD(Math.max(1, held - (me - r1)))}</b> ▲${me - r1}`; }
+    else if (ab && hit.includes(ab)) { cls = 'near'; html = `<span class="k">If it lands</span>gap to ${ab} <b>${fmtP(P0[ab] - P0.Maya)} → ${fmtP(P1[ab] - P1.Maya)}</b>`; }
+    /* a shot that changes nothing for you says nothing: "you stay 16th" was most shots, and one label too many */
+    else { box.classList.remove('on'); return; }
+    box.className = 'intelbox on' + (cls ? ' ' + cls : ''); setText(box, html);
+    /* under the blast, or over it when the blast is near the bottom */
+    const z = M.wrap.querySelector('.zring.on');
+    /* the field is scaled while you aim (0.9), so screen positions are divided back into the field's own units */
+    if (z) { const wr = M.wrap.getBoundingClientRect(), zr = z.getBoundingClientRect(), k = wr.width / (M.wrap.offsetWidth || wr.width) || 1;
+      const W = M.wrap.offsetWidth, H = M.wrap.offsetHeight, half = box.offsetWidth / 2 + 8;
+      /* below the box and below the lowest intel tag, so it never covers one */
+      const low = Math.max(zr.bottom, ...[...M.wrap.querySelectorAll('.base .intel')].map(t => t.getBoundingClientRect().bottom));
+      /* over the box when there is no room under it: above the box and above the damage tags, which ride over the
+         ships near its top edge and were being covered */
+      const high = Math.min(zr.top, ...[...M.wrap.querySelectorAll('.pred')].map(t => t.getBoundingClientRect().top).filter(v => v > 0));
+      let y = (low - wr.top) / k + 8; if (y + 40 > H) y = (high - wr.top) / k - 42;
+      box.style.left = Math.min(W - half, Math.max(half, (zr.left - wr.left + zr.width / 2) / k)) + 'px'; box.style.top = y + 'px'; }
+  }, 120);
+
+  /* after the hit: the climb, or the gap you closed. It comes in under the result banner once its count has run */
+  function payoff(sn) {
+    /* measured from the number the board showed before the shot to the one it shows after (it updates on your strike) */
+    const P1 = snapPts(), r1 = rankIn('Maya', P1), up = sn.held - r1, ab = sn.above;
+    const passed = names().filter(n => n !== 'Maya' && sn.P[n] > sn.P.Maya && P1[n] <= P1.Maya);
+    let html, cls, say;
+    /* a climb counts only if this shot caused it (your live place rose across the hit), not drift on the board */
+    if (up > 0 && r1 < sn.r0) {
+      cls = 'climb'; say = `You climbed from ${rsOrd(sn.held)} to ${rsOrd(r1)}.`;
+      html = `<span class="up">▲${up}</span><span><span class="k">You climbed</span><span class="v">${rsOrd(sn.held)}<i>→</i>${rsOrd(r1)}</span>${passed.length ? `<small>Passed ${list(passed)}</small>` : ''}</span>`;
+    /* the gap only if it really closed: a ship in the blast while you aimed can drift out before the shot lands,
+       and the card read "180 → 180" */
+    } else if (ab && P1[ab] < sn.P[ab] && P1[ab] > P1.Maya) {
+      cls = 'gap'; say = `The gap to ${ab} is now ${P1[ab] - P1.Maya}.`;
+      html = `<span><span class="k">Gap to ${ab}</span><span class="v">${fmtP(sn.P[ab] - sn.P.Maya)}<i>→</i>${fmtP(P1[ab] - P1.Maya)}</span></span>`;
+    } else return;
+    setTimeout(() => {
+      if (S.phase !== 'sky') return;
+      const el = document.createElement('div'); el.className = 'payoff ' + cls; el.setAttribute('role', 'status'); el.innerHTML = html; G.appendChild(el);
+      announce?.(say); if (cls === 'climb') window.SFX?.play('passed');
+      setTimeout(() => el.classList.add('out'), P.rm ? 2600 : 2000); setTimeout(() => el.remove(), P.rm ? 2700 : 2400);
+    }, P.rm ? 300 : 1650);   /* after the banner has counted up (it arrives 760ms after the hit) */
+  }
+  const hookR = () => { const B = window.MBP; if (!B?.result || !B.__celeb) return setTimeout(hookR, 300); if (B.__payoff) return; B.__payoff = true;
+    const _r = B.result; B.result = function (hits) { const r = _r.apply(this, arguments); try { if (hits && snap) payoff(snap); } catch (e) { console.warn(e); } snap = null; return r; }; };
+  hookR();
+})();
+</script>
+
+<style>
+/* ===== The first-time intro (2026-11-23) =====
+   The designer: the old opening did not explain what the game is or how to win, its animations were poor, the "You"
+   tag sat on top of the ship, the ship was a different (gold) ship, and the rings did not look like the game's orbits.
+   This intro is built from copies of the battlefield's own elements: the same ship image with its hue, the same
+   orbit (dotted for classmates, solid teal for you, gold, silver and bronze for the top three), the same name tags
+   with avatars, and your "You" tag under your orbit where the game puts it. What a student learns here is what they
+   will see on their first turn.
+   Six beats, one short line each, click to move on or let it run (about 21 s), Skip at any time:
+     title: what the game is · this is you · right answers grow your orbit · the biggest orbit wins ·
+     strike shrinks theirs (and when you get a turn) · shield blocks a strike · then the first question.
+   Motion is one camera that glides between beats and a few spring-sized orbits. Opacity and transform only; reduced
+   motion keeps every beat and drops the movement */
+.intro2{position:absolute;inset:0;z-index:95;overflow:hidden;cursor:pointer;color:#fff;font-family:'Exo 2',sans-serif;
+  background:radial-gradient(75% 75% at 50% 42%,#13285c,#050b1f 70%,#02050f);transition:opacity .55s ease}
+.intro2.out{opacity:0;pointer-events:none}
+.intro2 .i2-stars{position:absolute;inset:0 -300px 0 0;pointer-events:none;opacity:.75;
+  background-image:radial-gradient(1.3px 1.3px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 64% 58%,#cfe3ff,transparent),
+    radial-gradient(1.5px 1.5px at 38% 84%,#fff,transparent),radial-gradient(1px 1px at 86% 16%,#fff,transparent),radial-gradient(1px 1px at 52% 40%,#b8cdf5,transparent);
+  background-size:300px 240px;animation:i2drift 60s linear infinite}
+@keyframes i2drift{to{transform:translate3d(-300px,0,0)}}
+/* the field: the battlefield's own classes, pinned in place for the intro */
+html body .intro2 .mapv.i2field{position:absolute!important;inset:0!important;z-index:1;background:none!important;box-shadow:none!important;border-radius:0!important;
+  transform:none!important;filter:none!important;pointer-events:none!important;opacity:0;transition:opacity .7s ease!important}
+html body .intro2.f-on .mapv.i2field{opacity:1!important}
+/* the battlefield pins its own .wrap transform and hides your ship outside a battle; the intro's copies are told otherwise */
+html body .intro2 .i2field .wrap.i2cam{position:absolute!important;inset:0!important;transform-origin:0 0!important;transform:var(--cam,none)!important;transition:transform 1.2s cubic-bezier(.65,0,.35,1)!important}
+html body .intro2 .i2field .base,html body .intro2 .i2field .terr{display:block!important;visibility:visible!important}
+html body .intro2 .i2field .base .st2ship{display:block!important;opacity:1!important;visibility:visible!important}
+html body .intro2 .i2field .base,html body .intro2 .i2field .terr{transition:width .75s cubic-bezier(.34,1.5,.64,1),height .75s cubic-bezier(.34,1.5,.64,1),opacity .6s ease!important}
+html body .intro2 .i2field .dim{opacity:.18!important}
+html body .intro2 .i2field .rk,html body .intro2 .i2field .zp,html body .intro2 .i2field .cnt,html body .intro2 .i2field .pts{display:none!important}
+html body .intro2.still .i2cam,html body .intro2.still .i2field .base,html body .intro2.still .i2field .terr{transition:none!important}
+/* the title */
+html body .intro2 .i2-title{position:absolute;left:0;right:0;top:40%;z-index:4;text-align:center;pointer-events:none;opacity:0!important;translate:0 -50%;scale:.97;
+  transition:opacity .6s ease,scale .9s cubic-bezier(.2,.8,.2,1)}
+html body .intro2.t-on .i2-title{opacity:1!important;scale:1}
+html body .intro2.t-off .i2-title{opacity:0!important;scale:1.04;transition-duration:.45s,.6s}
+.intro2 .i2-title h1{margin:0;font:900 64px/1 'Orbitron','Exo 2',sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 0 30px rgba(110,200,255,.5)}
+.intro2 .i2-title p{margin:18px 0 0;font:600 20px/1.3 'Exo 2',sans-serif;color:#b9d4ff}
+/* the caption: one line and one quiet line under it */
+.intro2 .i2-cap{position:absolute;left:0;right:0;bottom:64px;height:88px;z-index:5;pointer-events:none}
+.intro2 .i2-line{position:absolute;left:0;right:0;top:0;margin:0;text-align:center;font:800 34px/1.15 'Exo 2',sans-serif;color:#fff;
+  text-shadow:0 2px 20px rgba(0,0,30,.85);opacity:0;translate:0 12px;transition:opacity .45s ease,translate .6s cubic-bezier(.2,.8,.2,1)}
+.intro2 .i2-line.on{opacity:1;translate:0 0}
+.intro2 .i2-line.off{opacity:0;translate:0 -8px;transition-duration:.25s}
+.intro2 .i2-line em{font-style:normal;color:#7fe9ff}
+.intro2 .i2-line em.g{color:#ffd65a}
+.intro2 .i2-line small{display:block;margin-top:10px;font:600 16px/1.3 'Exo 2',sans-serif;color:#aac0ea;text-shadow:none;opacity:0;transition:opacity .45s ease .35s}
+.intro2 .i2-line.on small{opacity:1}
+.intro2 .i2-foot{position:absolute;left:50%;bottom:26px;translate:-50% 0;z-index:5;display:flex;align-items:center;gap:16px;pointer-events:none;
+  font:600 13px 'Exo 2',sans-serif;color:#8ea6d6}
+.intro2 .i2-dots{display:flex;gap:6px}
+.intro2 .i2-dots i{width:16px;height:4px;border-radius:2px;background:rgba(160,190,255,.25);transition:background .3s,width .35s}
+.intro2 .i2-dots i.on{background:#7fe9ff}
+.intro2 .i2-dots i.now{width:30px}
+.intro2 .i2-hint{opacity:0;transition:opacity .5s}
+.intro2 .i2-hint.on{opacity:.85}
+.intro2 .i2-skip{position:absolute;top:18px;right:20px;z-index:6;padding:8px 15px;border:0;border-radius:999px;cursor:pointer;
+  background:rgba(10,20,50,.65);box-shadow:inset 0 0 0 1px rgba(160,200,255,.35);color:#cfe0ff;font:700 13px 'Exo 2',sans-serif}
+.intro2 .i2-skip:hover,.intro2 .i2-skip:focus-visible{background:rgba(24,46,100,.85);outline:none;box-shadow:inset 0 0 0 1.5px #7fe9ff}
+/* a right answer, in the product's own answer tile */
+.intro2 .i2-ans{position:absolute;z-index:4;width:210px;height:96px;margin:-48px 0 0 -105px;border-radius:18px;display:grid;place-items:center;
+  background:#17a593;box-shadow:inset 0 0 0 3px #fff,0 12px 26px rgba(0,0,0,.45);font:700 21px 'Oxanium',sans-serif;color:#fff;
+  opacity:0;translate:0 16px;transition:opacity .35s ease,translate .5s cubic-bezier(.2,.9,.3,1.2)}
+.intro2 .i2-ans.on{opacity:1;translate:0 0}
+.intro2 .i2-ans.off{opacity:0;transition-duration:.35s}
+.intro2 .i2-ans .pill{position:absolute;top:-12px;left:16px;padding:3px 10px;border-radius:999px;background:#fff;color:#0c6b5d;font:800 12px 'Exo 2',sans-serif}
+.intro2 .i2-plus{position:absolute;z-index:6;translate:-50% -50%;pointer-events:none;font:900 26px 'Orbitron','Exo 2',sans-serif;color:#7dffb0;text-shadow:0 0 14px rgba(60,255,150,.65)}
+/* strike and shield, drawn the way the battlefield draws them */
+.intro2 .i2-box{position:absolute;z-index:4;border-radius:10px;pointer-events:none;box-shadow:inset 0 0 0 2px #ff4fa3,0 0 18px rgba(255,79,163,.35);
+  background:rgba(255,79,163,.07);opacity:0;scale:1.12;transition:opacity .3s ease,scale .45s cubic-bezier(.2,.9,.3,1.2)}
+.intro2 .i2-box.on{opacity:1;scale:1}
+.intro2 .i2-beam{position:absolute;z-index:5;height:4px;margin-top:-2px;transform-origin:0 50%;border-radius:2px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,79,163,0),#ff6fb5 35%,#fff);box-shadow:0 0 12px #ff4fa3}
+.intro2 .i2-beam.cool{background:linear-gradient(90deg,rgba(255,79,163,0),#ff6fb5 35%,#ffd0e6);box-shadow:0 0 12px #ff4fa3}
+.intro2 .i2-ring{position:absolute;z-index:5;border-radius:50%;translate:-50% -50%;pointer-events:none;border:2px solid #7fe9ff;box-shadow:0 0 18px rgba(127,233,255,.7)}
+.intro2 .i2-dome{position:absolute;z-index:4;border-radius:50%;translate:-50% -50%;pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),rgba(120,210,255,.1) 45%,rgba(95,200,255,.24));
+  box-shadow:inset 0 0 0 3px rgba(190,240,255,.98),0 0 30px rgba(95,200,255,.85),0 0 70px rgba(95,200,255,.4)}
+.intro2 .i2-word{position:absolute;z-index:6;translate:-50% -50%;pointer-events:none;font:900 italic 28px 'Exo 2',sans-serif;letter-spacing:.06em;
+  color:#d9f0ff;text-shadow:0 0 18px rgba(95,200,255,.95)}
+@media (prefers-reduced-motion: reduce){.intro2 .i2-stars{animation:none}}
+body.rm .intro2 .i2-stars{animation:none}
+</style>
+<script>
+(() => {
+  const _brief = window.brief;
+  let played = false, running = false, pending = false, waits = 0;
+  window.brief = function () {
+    const M = window.MAPB;
+    /* the game asks for its start more than once while it loads; while the intro plays, or a retry is already
+       queued, an extra call is ignored, otherwise it reached the short start screen underneath and began the
+       first question behind the intro */
+    if (running || pending) return;
+    if (played || (typeof PJ !== 'undefined' && PJ.on) || /teacher/.test(location.hash) || document.readyState !== 'complete') return _brief.apply(this, arguments);
+    /* the ships the intro copies are drawn by a poller after load: wait for them (up to 3 s) rather than skip the intro */
+    if (!M?.wrap?.querySelector('.base.me .st2ship')) {
+      if (++waits > 30) return _brief.apply(this, arguments);
+      S.briefing = true; G.classList.add('briefing'); pending = true; setTimeout(() => { pending = false; window.brief(); }, 100); return;
+    }
+    played = true; running = true; S.briefing = true; G.classList.add('briefing');
+    run(M, () => { running = false; });
+  };
+
+  function run(M, done) {
+    const RM = !!P.rm, GW = G.offsetWidth, GH = G.offsetHeight, K = Math.min(GW / 1366, GH / 657);
+    const ov = document.createElement('div'); ov.className = 'intro2' + (RM ? ' still' : '');
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'How to play Space Wars');
+    const NDOTS = 5;
+    ov.innerHTML = `<i class="i2-stars"></i><div class="mapv m-circle i2field" data-strike="mid"><div class="wrap i2cam"></div></div>
+      <div class="i2-title"><h1>SPACE WARS</h1><p>A quiz battle for your whole class</p></div>
+      <div class="i2-cap"></div>
+      <div class="i2-foot"><span class="i2-dots">${'<i></i>'.repeat(NDOTS)}</span><span class="i2-hint">Click to continue</span></div>
+      <button class="i2-skip" type="button">Skip intro</button>`;
+    G.appendChild(ov);
+    const cam = ov.querySelector('.i2cam'), cap = ov.querySelector('.i2-cap'), hint = ov.querySelector('.i2-hint'), dots = [...ov.querySelectorAll('.i2-dots i')];
+
+    /* ---- the cast: you and eight classmates, copied from the battlefield so they look exactly as they will ---- */
+    const CAST = [
+      { k: 'me', x: .50, y: .42, d: 84 },
+      { k: 'lead', x: .17, y: .30, d: 150, medal: 1 },
+      { k: 'two', x: .83, y: .24, d: 132, medal: 2 },
+      { k: 't1', x: .71, y: .58, d: 118, medal: 3 },
+      { k: 't2', x: .84, y: .62, d: 90 },
+      { k: 'a', x: .31, y: .60, d: 80 },
+      { k: 'b', x: .38, y: .20, d: 74 },
+      { k: 'c', x: .61, y: .20, d: 96 },
+      { k: 'd', x: .07, y: .64, d: 84 }];
+    const mates = [...M.wrap.querySelectorAll('.base:not(.me)')].map(b => b.dataset.n).filter(Boolean);
+    const cast = {};
+    CAST.forEach((c, i) => {
+      const nm = c.k === 'me' ? 'Maya' : mates[(i * 3) % mates.length];
+      const sb = M.wrap.querySelector(`.base[data-n="${CSS.escape(nm)}"]`), st = M.wrap.querySelector(`.terr[data-n="${CSS.escape(nm)}"]`);
+      if (!sb || !st) return;
+      const b = sb.cloneNode(true), t = st.cloneNode(true);
+      b.className = 'base' + (c.k === 'me' ? ' me' : ''); t.className = 'terr' + (c.k === 'me' ? ' me' : '');
+      /* only the class ship the battlefield flies: the painted fleet image the copy also carries is dropped */
+      [b, t].forEach(e => { e.removeAttribute('data-td'); e.querySelectorAll('.intel,.zp,.flag,img.ship,.decal,.myshield').forEach(x => x.remove()); });
+      const x = c.x * GW, y = c.y * GH;
+      cam.append(t, b);
+      cast[c.k] = { b, t, x, y, d: c.d * K, nm, medal: c.medal };
+      size(c.k, c.d * K); place(c.k);
+    });
+    function place(k) { const c = cast[k]; if (!c) return; [c.b, c.t].forEach(e => { e.style.left = c.x + 'px'; e.style.top = c.y + 'px'; }); }
+    function size(k, d) { const c = cast[k]; if (!c) return; c.d = d;
+      c.t.style.width = c.t.style.height = d + 'px'; c.b.style.width = c.b.style.height = d + 'px'; c.b.style.setProperty('--td', d + 'px'); c.t.style.setProperty('--td', d + 'px'); }
+    function medal(k, n) { const c = cast[k]; if (!c) return; c.t.classList.remove('r1', 'r2', 'r3'); c.t.querySelector('.flag')?.remove();
+      if (!n) return; c.t.classList.add('r' + n); const f = document.createElement('b'); f.className = 'flag'; f.innerHTML = `<i>#${n}</i>`; c.t.prepend(f); }
+    /* a strike takes their points, so their orbit gets smaller: once, whether the beat played out or was clicked past */
+    function shrink(k) { const c = cast[k]; if (!c || c.shrunk) return; c.shrunk = true; size(k, c.d * .74); }
+    const all = () => Object.values(cast);
+    const dimAllBut = keep => all().forEach(c => { const on = keep.includes(c); c.b.classList.toggle('dim', !on); c.t.classList.toggle('dim', !on); });
+    const undim = () => all().forEach(c => { c.b.classList.remove('dim'); c.t.classList.remove('dim'); });
+
+    /* ---- the camera: one transform on the field, centred on a point at a scale ---- */
+    function look(px, py, s, instant) {
+      if (instant) cam.style.setProperty('transition', 'none', 'important');
+      cam.style.setProperty('--cam', `translate(${GW / 2 - px * s}px,${GH * .42 - py * s}px) scale(${s})`);
+      if (instant) { void cam.offsetWidth; cam.style.removeProperty('transition'); }
+    }
+    const wide = instant => look(GW / 2, GH * .42, 1, instant);
+
+    /* ---- helpers ---- */
+    let T = [];
+    const after = (ms, f) => { T.push(setTimeout(f, RM ? Math.min(ms, 250) : ms)); };
+    const snd = n => { try { window.SFX?.play(n); } catch (e) {} };
+    const anim = (el, kf, o) => RM ? null : el.animate(kf, o);
+    const fx = (cls, parent) => { const e = document.createElement('i'); e.className = cls; (parent || cam).appendChild(e); return e; };
+    function beam(from, to, cls, ms) {
+      const e = fx('i2-beam' + (cls ? ' ' + cls : '')), dx = to.x - from.x, dy = to.y - from.y;
+      e.style.left = from.x + 'px'; e.style.top = from.y + 'px'; e.style.width = Math.hypot(dx, dy) + 'px'; e.style.rotate = Math.atan2(dy, dx) + 'rad';
+      if (RM) { setTimeout(() => e.remove(), 300); return; }
+      e.animate([{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: .45 }, { transform: 'scaleX(1)', opacity: 0 }],
+        { duration: ms || 620, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).onfinish = () => e.remove();
+    }
+    function ring(at, d) { if (RM) return; const e = fx('i2-ring'); e.style.left = at.x + 'px'; e.style.top = at.y + 'px';
+      e.animate([{ width: d * .9 + 'px', height: d * .9 + 'px', opacity: .9 }, { width: d * 1.6 + 'px', height: d * 1.6 + 'px', opacity: 0 }],
+        { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).onfinish = () => e.remove(); }
+    function dmg(k, txt) { const c = cast[k]; const e = document.createElement('div'); e.className = 'mb-dmg big'; e.textContent = txt;
+      e.style.left = c.x + 'px'; e.style.top = (c.y - c.d / 2 - 14) + 'px'; cam.appendChild(e); setTimeout(() => e.remove(), 1700); }
+
+    /* ---- the caption ---- */
+    function say(html, sub, plain) {
+      cap.querySelectorAll('.i2-line').forEach(l => { l.classList.remove('on'); l.classList.add('off'); setTimeout(() => l.remove(), 300); });
+      if (!html) return;
+      const l = document.createElement('p'); l.className = 'i2-line'; l.innerHTML = html + (sub ? `<small>${sub}</small>` : ''); cap.appendChild(l);
+      /* the new line waits for the old one to leave, so two lines are never on screen together */
+      setTimeout(() => l.classList.add('on'), cap.querySelector('.i2-line.off') ? 240 : 30);
+      announce?.(plain + (sub ? '. ' + sub : ''));
+    }
+
+    /* ---- the beats. Each one has an enter (what plays) and a settle (where it leaves things), so clicking ahead
+       never leaves a half-played beat behind ---- */
+    let dome = null, ans = null;
+    const BEATS = [
+      /* the title gets 3.4 s: the page is still busy for about a second after load, so its fade starts late */
+      { dur: 3400, dot: -1,
+        enter() { ov.classList.add('t-on'); wide(true); look(cast.me.x, cast.me.y, 1.15, true); snd('turn'); announce?.('Space Wars. A quiz battle for your whole class.'); },
+        settle() { ov.classList.remove('t-on'); ov.classList.add('t-off'); } },
+      { dur: 2800, dot: 0,
+        enter() { ov.classList.add('f-on'); dimAllBut([cast.me]); look(cast.me.x, cast.me.y, 1.75);
+          say('This is <em>you</em>', 'Your ship, inside your orbit', 'This is you');
+          after(700, () => anim(cast.me.t, [{ scale: 1 }, { scale: 1.1 }, { scale: 1 }], { duration: 700, easing: 'cubic-bezier(.3,1.4,.5,1)' })); },
+        settle() {} },
+      { dur: 3800, dot: 1,
+        enter() {
+          say('Right answers <em>grow your orbit</em>', 'Every correct answer adds points', 'Right answers grow your orbit');
+          /* the camera is centred on you, so your orbit is at the camera's focus */
+          const m = { x: GW / 2, y: GH * .42 };
+          ans = document.createElement('div'); ans.className = 'i2-ans'; ans.innerHTML = '<span class="pill">Correct</span>Auditory nerve';
+          ans.style.left = Math.max(130, m.x - 330 * K) + 'px'; ans.style.top = (m.y + 30 * K) + 'px'; ov.appendChild(ans);
+          after(350, () => ans.classList.add('on'));
+          after(1150, () => {
+            const a = { x: parseFloat(ans.style.left), y: parseFloat(ans.style.top) }, p = document.createElement('span'); p.className = 'i2-plus'; p.textContent = '+600';
+            p.style.left = a.x + 'px'; p.style.top = a.y + 'px'; ov.appendChild(p);
+            const fly = anim(p, [{ transform: 'translate(0,0) scale(.7)', opacity: 0 }, { transform: 'translate(0,-14px) scale(1.15)', opacity: 1, offset: .25 },
+              { transform: `translate(${m.x - a.x}px,${m.y - a.y}px) scale(.8)`, opacity: .9 }], { duration: 750, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+            const land = () => { p.remove(); size('me', 112 * K); ring({ x: cast.me.x, y: cast.me.y }, 112 * K); snd('coin'); };
+            if (fly) fly.onfinish = land; else land(); });
+          after(2700, () => ans?.classList.add('off')); },
+        settle() { size('me', 112 * K); ans?.remove(); ans = null; ov.querySelectorAll('.i2-plus').forEach(e => e.remove()); } },
+      { dur: 3300, dot: 2,
+        enter() { undim(); wide();
+          say('The <em class="g">biggest orbit</em> wins', 'Bigger orbit, more points', 'The biggest orbit wins');
+          after(900, () => { medal('lead', 1); medal('two', 2); medal('t1', 3); snd('passed');
+            anim(cast.lead.t, [{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 800, easing: 'cubic-bezier(.3,1.4,.5,1)' }); }); },
+        settle() { undim(); medal('lead', 1); medal('two', 2); medal('t1', 3); } },
+      { dur: 4300, dot: 3,
+        enter() { dimAllBut([cast.me, cast.t1, cast.t2]);
+          say('<em>Strike</em> to shrink their orbits', 'You get a turn after every 3 questions', 'Strike to shrink their orbits');
+          const a = cast.t1, b = cast.t2, pad = 22 * K;
+          const x0 = Math.min(a.x - a.d / 2, b.x - b.d / 2) - pad, x1 = Math.max(a.x + a.d / 2, b.x + b.d / 2) + pad;
+          const y0 = Math.min(a.y - a.d / 2, b.y - b.d / 2) - pad, y1 = Math.max(a.y + a.d / 2, b.y + b.d / 2) + pad;
+          const box = fx('i2-box'); Object.assign(box.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+          after(300, () => box.classList.add('on'));
+          const hit = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+          after(1200, () => { beam({ x: cast.me.x, y: cast.me.y }, hit, '', 560); snd('fire'); });
+          after(1500, () => { try { if (!RM) window.__islam?.(ov); } catch (e) {} });
+          after(2500, () => {
+            ['t1', 't2'].forEach((k, i) => { const c = cast[k]; shrink(k); dmg(k, '−300');
+              if (!RM) { const w = fx('mb-wave'); w.style.left = c.x + 'px'; w.style.top = c.y + 'px'; w.style.setProperty('--wr', (c.d * 1.9) + 'px'); setTimeout(() => w.remove(), 900); }
+              anim(c.b, [{ translate: '0 0' }, { translate: `${i ? 7 : -7}px 3px` }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' }); });
+            snd('hit'); });
+          after(3600, () => box.classList.remove('on')); },
+        settle() { ['t1', 't2'].forEach(shrink);
+          cam.querySelectorAll('.i2-box,.i2-beam,.mb-wave,.mb-dmg').forEach(e => e.remove()); } },
+      { dur: 3500, dot: 4,
+        enter() { dimAllBut([cast.me, cast.c]);
+          say('Or <em>shield</em> to block a strike', 'It stops the next one aimed at you', 'Or shield to block a strike');
+          dome = fx('i2-dome'); const dd = cast.me.d * 1.5; Object.assign(dome.style, { left: cast.me.x + 'px', top: cast.me.y + 'px', width: dd + 'px', height: dd + 'px' });
+          if (RM) dome.style.opacity = 1; else dome.animate([{ scale: .4, opacity: 0 }, { scale: 1.06, opacity: 1, offset: .7 }, { scale: 1, opacity: 1 }], { duration: 600, delay: 250, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'both' });
+          after(300, () => snd('shield'));
+          after(1400, () => { const s = { x: cast.c.x, y: cast.c.y }, m = { x: cast.me.x, y: cast.me.y }, dx = m.x - s.x, dy = m.y - s.y, L = Math.hypot(dx, dy);
+            const edge = { x: m.x - dx / L * dd / 2, y: m.y - dy / L * dd / 2 }; beam(s, edge, 'cool', 480); snd('fire'); });
+          after(1650, () => { anim(dome, [{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' }); ring({ x: cast.me.x, y: cast.me.y }, dd);
+            const w = fx('i2-word'); w.textContent = 'BLOCKED'; w.style.left = cast.me.x + 'px'; w.style.top = (cast.me.y - dd / 2 - 22 * K) + 'px';
+            anim(w, [{ scale: 1.6, opacity: 0 }, { scale: .95, opacity: 1, offset: .6 }, { scale: 1, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.2,.3,1)', fill: 'both' });
+            snd('blocked'); });
+          after(3000, () => { if (dome) anim(dome, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }); }); },
+        settle() { cam.querySelectorAll('.i2-dome,.i2-word,.i2-beam,.i2-ring').forEach(e => e.remove()); dome = null; } },
+      { dur: 2300, dot: 5, last: true,
+        enter() { undim(); say('Your <em>first question</em> is coming', '', 'Your first question is coming');
+          look(cast.me.x, cast.me.y, 2.4); after(1300, () => ov.classList.remove('f-on')); },
+        settle() {} }];
+
+    /* ---- running it ---- */
+    let i = -1, tm = 0, over = false;
+    function next() {
+      if (over) return; clearTimeout(tm); T.forEach(clearTimeout); T = []; hint.classList.remove('on');
+      if (i >= 0) BEATS[i].settle();
+      i++; if (i >= BEATS.length) return finish();
+      const b = BEATS[i];
+      dots.forEach((d, n) => { d.classList.toggle('on', n <= b.dot); d.classList.toggle('now', n === b.dot); });
+      b.enter();
+      if (!b.last) T.push(setTimeout(() => hint.classList.add('on'), 1300));
+      tm = setTimeout(next, b.dur);
+    }
+    function finish(skip) {
+      if (over) return; over = true; clearTimeout(tm); T.forEach(clearTimeout); done?.();
+      removeEventListener('keydown', onKey, true);
+      $('#brief').hidden = true; G.classList.remove('briefing', 'ftue'); S.ftue = false; S.briefing = false; renderQuestion();
+      setTimeout(() => ov.classList.add('out'), skip ? 0 : 100); setTimeout(() => ov.remove(), 700);
+    }
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); }
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); next(); } };
+    addEventListener('keydown', onKey, true);
+    ov.querySelector('.i2-skip').addEventListener('click', e => { e.stopPropagation(); finish(true); });
+    ov.addEventListener('click', e => { if (e.target.closest('#proto,#pc')) return; next(); });
+    setTimeout(next, 60);
+  }
+})();
+</script>
+<style>
+/* ===== Battlefield declutter (2026-11-23) =====
+   Your rank is said once, on the board at the top right. The "#16" chip beside "You" said it twice, and two numbers
+   for one fact made students ask which one was right */
+html body .mapv .wrap .base.me .qbadge .rk{display:none!important}
+/* The blast squares no longer light up. They are left from when the aim was a grid of squares, and at full power they
+   pasted a pale square tile over the map; the rings, the flash and the sparks already say where it landed */
+html body .mapv.mapv .cell.flash.flash{animation:none!important;background:none!important;opacity:0!important}
+/* The medals draw above classmates' name tags. A medal chip lives inside its orbit's layer, which sat under every ship
+   layer, so a neighbour's tag could cover "3RD". Medal orbits now sit one step above the other ships; each medal
+   ship stays above its own orbit, and your ship stays above everything */
+html body .mapv:not(.i2field) .wrap .base:not(.me):not([data-medal]){z-index:1}
+html body .mapv:not(.i2field) .wrap .terr.r1,html body .mapv:not(.i2field) .wrap .terr.r2,html body .mapv:not(.i2field) .wrap .terr.r3{z-index:2}
+</style>
+<script>
+(() => {
+  /* marks the ship of each medal orbit, so the ship can stay above its own orbit */
+  setInterval(() => {
+    const M = window.MAPB; if (!M?.wrap) return;
+    const med = new Set([...M.wrap.querySelectorAll('.terr.r1,.terr.r2,.terr.r3')].map(t => t.dataset.n));
+    M.wrap.querySelectorAll('.base').forEach(b => { const on = med.has(b.dataset.n); if (on !== b.hasAttribute('data-medal')) b.toggleAttribute('data-medal', on); });
+  }, 150);
+})();
+</script>
+<style>
+/* ===== The way back to the questions (2026-11-23) =====
+   A turn used to end in a cut: after the result the map sat still, then the cockpit snapped back with the question
+   already up. Now the turn ends on you: the camera flies back to your ship and through the windscreen, and the
+   question comes up on the glass. While the result is up, one line where the Strike key sat says what is next, and
+   a tap or Enter goes now instead of waiting */
+.nextln{position:absolute;z-index:63;left:78%;bottom:58px;translate:-50% 0;display:flex;flex-direction:column;align-items:stretch;gap:7px;
+  padding:11px 18px 9px;border:0;border-radius:12px;background:rgba(8,18,48,.88);color:#dff6ff;cursor:pointer;
+  font:600 15px/1.2 'Exo 2',sans-serif;letter-spacing:.01em;white-space:nowrap;
+  box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.75),0 0 22px rgba(60,190,255,.25),0 8px 20px rgba(0,0,0,.45);
+  animation:nlIn .32s cubic-bezier(.2,.9,.3,1.1) both}
+.nextln .t b{font-weight:800;color:#fff}
+.nextln .t i{font-style:normal;margin-left:10px;color:#5fd8ff}
+.nextln .bar{height:3px;border-radius:2px;background:rgba(95,216,255,.18);overflow:hidden}
+.nextln .bar::after{content:'';display:block;height:100%;background:#5fd8ff;transform-origin:0 50%;animation:nlBar var(--wait,2800ms) linear both}
+.nextln:hover{box-shadow:inset 0 0 0 2px #8be6ff,0 0 26px rgba(60,190,255,.4),0 8px 20px rgba(0,0,0,.45)}
+.nextln:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.nextln.out{animation:nlOut .22s ease-in forwards}
+@keyframes nlIn{from{opacity:0;translate:-50% 12px}}
+@keyframes nlOut{to{opacity:0;translate:-50% 8px}}
+@keyframes nlBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* on the way home, everyone else and the result step back so your ship is what the camera is on */
+.mapv.homing .wrap > *:not(.me):not([data-n="Maya"]){opacity:.12!important;transition:opacity .45s ease!important}
+.mapv.homing .wrap .zring,.mapv.homing .wrap .cells,.mapv.homing .mb-cross{opacity:0!important;transition:opacity .25s ease!important}
+.game.homing .celeb,.game.homing .payoff{opacity:0!important;transition:opacity .25s ease!important}
+/* the old way back shrank the map into the dashboard; the camera has already taken it, so that shrink stays off */
+.mapv.homing.shrink{transform:none!important;border-radius:0!important}
+@media (prefers-reduced-motion: reduce){.nextln,.nextln .bar::after{animation:none!important}}
+body.rm .nextln,body.rm .nextln .bar::after{animation:none!important}
+</style>
+<script>
+(() => {
+  const RESULT_READ = 1200, AUTO = 4000;   /* the line comes up once the result is on screen; the camera goes on its own after this */
+  let line = null, tLine = 0, tAuto = 0, going = false, flown = false;
+  const M = () => window.MAPB;
+  const last = () => S.q >= QS.length - 1;   /* the final turn goes straight to the results, not back to questions */
+
+  function showLine(wait) {
+    if (line || going || S.phase !== 'sky' || last()) return;
+    const n = Math.min(ROUND, QS.length - S.q - 1);
+    line = document.createElement('button'); line.type = 'button'; line.className = 'nextln';
+    line.setAttribute('aria-label', `Next: ${n} ${n === 1 ? 'question' : 'questions'} to charge your Strike. Press Enter to go now.`);
+    line.style.setProperty('--wait', Math.max(0, wait) + 'ms');
+    /* "to recharge" never said what; it is your Strike, the key that just fired and the charge on the screen */
+    line.innerHTML = `<span class="t">Next: <b>${n} ${n === 1 ? 'question' : 'questions'}</b> to charge your Strike<i>▸</i></span><span class="bar"></span>`;
+    G.appendChild(line);
+  }
+  function hideLine() { if (!line) return; const l = line; line = null; l.classList.add('out'); setTimeout(() => l.remove(), 240); }
+
+  /* go now: the strike's own tidy-up (it would run a little later), then home */
+  function go() {
+    clearTimeout(tLine); clearTimeout(tAuto); hideLine();
+    if (going || S.phase !== 'sky') return;
+    const m = M(); window.MBP?.hide();
+    const tip = m?.el?.querySelector('.tip'); if (tip) tip.style.visibility = '';
+    m?.el?.classList.remove('aiming');
+    riseQuestion();
+  }
+
+  /* a strike has landed (or been blocked): the line, then the camera on its own if nobody taps */
+  const hook = () => { const B = window.MBP; if (!B?.result || !B.__payoff) return setTimeout(hook, 300); if (B.__ret) return; B.__ret = true;
+    const _r = B.result; B.result = function () { const r = _r.apply(this, arguments);
+      if (S.phase === 'sky' && !last()) { clearTimeout(tLine); clearTimeout(tAuto);
+        const read = P.rm ? 400 : RESULT_READ; tLine = setTimeout(() => showLine(AUTO - read), read); tAuto = setTimeout(go, AUTO); }
+      return r; }; };
+  hook();
+
+  /* the camera: settle on your ship, then the field dims under the screen coming down */
+  function fly(m, done) {
+    const p = m.baseXY?.('Maya'); if (!p) return done();
+    /* aimed at where your ship settles, not where it is: when aiming ends the field eases back from 0.9 to full size
+       over 0.9s, and measuring mid-ease sent the camera off to one side. The field's origin is its top left, so at
+       full size your ship is its offset inside the map plus its own position */
+    const er = m.el.getBoundingClientRect(), gr = G.getBoundingClientRect();
+    const px = er.left + m.wrap.offsetLeft + p.x, py = er.top + m.wrap.offsetTop + p.y;      /* your ship, on screen */
+    const tx = gr.left + gr.width / 2, ty = gr.top + gr.height * .46;                           /* where it should end up */
+    /* the map's zoom pivot is pinned by an older rule (top right, !important), so the move is worked out around that
+       pivot instead of moving it: at zoom s, a point P lands at O + s(P - O) + t, so t = T - O - s(P - O) */
+    const [o1, o2] = getComputedStyle(m.el).transformOrigin.split(' ').map(parseFloat), Ox = er.left + o1, Oy = er.top + o2;
+    const at = s => `${(tx - Ox - s * (px - Ox)).toFixed(1)}px ${(ty - Oy - s * (py - Oy)).toFixed(1)}px`;
+    G.classList.add('homing'); m.el.classList.add('homing');
+    /* the turn ends on you: a glide that settles on your ship, a beat, and the field dims as the screen comes down over
+       it. It used to push on through your ship into the cockpit; the cockpit never leaves now (2026-11-23), so there
+       is nothing to fly back into, only the screen to come down */
+    const D = 1100;
+    m.__home = m.el.animate([
+      { translate: '0px 0px', scale: 1, opacity: 1, easing: 'cubic-bezier(.4,0,.2,1)' },
+      { translate: at(1.5), scale: 1.5, opacity: 1, offset: .5 },
+      { translate: at(1.58), scale: 1.58, opacity: 1, offset: .66, easing: 'ease-in' },
+      { translate: at(1.7), scale: 1.7, opacity: 0 }], { duration: D, fill: 'forwards' });
+    /* the screen starts down as the field dims, so they cross */
+    setTimeout(done, D * .62);
+  }
+
+  /* every way a turn can end comes through here: a strike, a blocked strike, Shield, or running out of time */
+  const _rq = window.riseQuestion;
+  window.riseQuestion = function () {
+    const a = arguments, self = this, m = M();
+    if (flown) return _rq.apply(self, a);           /* the camera has been: the rest of the way back runs as before */
+    if (going || S.phase !== 'sky') return;         /* one way back per turn; a timer left from the strike does nothing */
+    clearTimeout(tLine); clearTimeout(tAuto); hideLine();
+    if (P.rm || last() || !m?.el || !G.classList.contains('wide')) return _rq.apply(self, a);
+    going = true;
+    /* Shield zooms in on you first: wait for that to come back out before the camera moves */
+    const ready = () => !m.el.classList.contains('shfocus') && !G.classList.contains('shfocus');
+    /* as the field dims, the screen starts down (blank until the question is built) and the rest of the way back runs */
+    const start = () => fly(m, () => { m.busy = false; A.mode = null; flown = true; window.__monDown?.(); _rq.apply(self, a); });
+    if (ready()) start(); else { const w = setInterval(() => { if (ready()) { clearInterval(w); setTimeout(start, 650); } }, 100); }
+  };
+
+  /* back on the questions: put the battlefield back the way the next turn expects it */
+  setInterval(() => {
+    if (!S || S.phase === 'sky' || !(going || flown)) return;
+    const m = M(); going = flown = false;
+    setTimeout(() => { m?.__home?.cancel(); if (m) { m.__home = null; m.el.style.transformOrigin = ''; m.el.classList.remove('homing'); } G.classList.remove('homing'); }, 700);
+  }, 120);
+
+  /* tap anywhere, or Enter / Space / →, while the line is up */
+  addEventListener('pointerdown', e => { if (!line || e.target.closest('#proto,#pc')) return; e.preventDefault(); e.stopPropagation(); go(); }, true);
+  addEventListener('keydown', e => { if (!line) return; if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); go(); } }, true);
+})();
+</script>
+<style>
+/* ===== One screen in the cockpit (2026-11-23) =====
+   The designer: the Q&A should not float on its own panel. Everything you read between turns (your rank, your strike
+   charge and the question) is on one big screen that drops down from the cockpit ceiling. On your turn it rises out
+   of the way and the cockpit stays exactly where it is: the battlefield is out through the windscreen and Shield and
+   Strike come up on the dash, so you are the one sitting still, driving, while the screen in front of you changes.
+
+   The screen and everything on it move as one, on --mony: 0 while it is down, off the top while it is up */
+.game{--mony:0px;--mont:.62s;--mone:cubic-bezier(.22,1.18,.42,1)}
+.game.monup,.game.briefing{--mony:-680px;--mont:.46s;--mone:cubic-bezier(.55,0,.8,.3)}
+#mon{position:absolute;z-index:15;left:96px;right:96px;top:8px;height:578px;pointer-events:none;
+  translate:0 var(--mony);transition:translate var(--mont) var(--mone)}
+#mon .face{position:absolute;inset:0;border-radius:18px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(22,48,104,.96),rgba(8,18,44,.97) 62%,rgba(5,12,32,.98));
+  box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.5),inset 0 0 60px rgba(40,140,255,.12),
+    0 0 0 7px #0d1a3c,0 0 0 8.5px rgba(120,205,255,.38),0 22px 44px rgba(0,0,0,.55)}
+/* the header strip, where your charge and your rank sit */
+#mon .face::before{content:'';position:absolute;left:18px;right:18px;top:96px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(95,216,255,.35) 18%,rgba(95,216,255,.35) 82%,transparent)}
+/* a faint glare and scanlines, so it reads as glass with a picture on it */
+#mon .face::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(118deg,rgba(255,255,255,.07),transparent 26%,transparent 70%,rgba(255,255,255,.035)),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+/* the two arms it hangs from */
+#mon .arm{position:absolute;top:-260px;width:18px;height:262px;border-radius:4px;
+  background:linear-gradient(90deg,#0a1530,#1d3a72 45%,#0a1530);box-shadow:inset 0 0 0 1px rgba(120,205,255,.35)}
+#mon .arm.l{left:18%}
+#mon .arm.r{right:18%}
+#mon .arm::after{content:'';position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;
+  background:#5fd8ff;box-shadow:0 0 8px #5fd8ff}
+/* it lights up once it has landed */
+/* what the charge is, said once on the screen beside it */
+#mon .chg{position:absolute;left:262px;top:27px;font:800 11px/1.25 'Exo 2',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8fe4ff}
+#mon .chg small{display:block;margin-top:3px;font-weight:600;font-size:12px;letter-spacing:.01em;text-transform:none;color:#b9cbe8}
+/* the meter and the rank board used to hang from the roof on two wires each; they sit on the screen now */
+html body .game .hang{display:none!important}
+/* blank while it comes down early on the way back from a turn (the question isn't built yet) */
+html body .game.monblank .qa{opacity:0!important;transition:none!important}
+#mon.lit .face{animation:monLit .5s ease-out}
+@keyframes monLit{0%{filter:brightness(1.6)}30%{filter:brightness(.8)}100%{filter:none}}
+
+/* the question sits on the screen: a little smaller, and it moves with the screen rather than sliding on its own */
+html body .game #qscreen.qscreen{transform:translateY(var(--mony)) scale(.88)!important;transform-origin:50% 0!important;
+  transition:transform var(--mont) var(--mone),filter .3s!important}
+/* your charge, top left of the screen, and your rank, top right; both go where the screen goes */
+html body.st2.st2 .game.game.game #st2hud{translate:100px var(--mony)!important;transition:translate var(--mont) var(--mone)!important}
+html body.st2.st2 .game.game.game #mypos{translate:-92px var(--mony)!important;transition:translate var(--mont) var(--mone)!important}
+/* the panel that used to sit behind the question is the screen now */
+html body.st2 .game .qa::after,html body.st2 .game .qa::before{display:none!important}
+
+/* the cockpit does not move on your turn: no zoom out to its edges */
+html body.st2.st2 .game.game.game.game .st2pit.st2pit.st2pit{transform:none!important;opacity:1!important;clip-path:none!important}
+/* so the cockpit's own dash is in view on your turn, and the plate and radar drawn in for the zoomed-out view step aside */
+html body.st2.st2 .game.game .ckdash,html body.st2.st2 .game.game .ckrad{display:none!important}
+@media (prefers-reduced-motion: reduce){#mon,html body .game #qscreen.qscreen,html body .game #st2hud,html body .game #mypos{transition:none!important}}
+body.rm #mon,html body.rm .game #qscreen.qscreen,html body.rm .game #st2hud,html body.rm .game #mypos{transition:none!important}
+</style>
+<script>
+(() => {
+  const mon = document.createElement('div'); mon.id = 'mon'; mon.setAttribute('aria-hidden', 'true');
+  mon.innerHTML = '<i class="arm l"></i><i class="arm r"></i><div class="face"></div><p class="chg">Strike charge<small>Each right answer powers up your Strike</small></p>';
+  G.insertBefore(mon, document.getElementById('qscreen'));
+  /* the screen is up whenever the question is away */
+  const _s = window.slideQ;
+  window.slideQ = function (up) {
+    const was = G.classList.contains('monup');
+    /* already on its way down (the way back from a turn starts it early): leave it be. The old slide cancels every
+       animation on the question, which stopped the question mid-drop and left it below the screen */
+    if (up && !was) { document.getElementById('qscreen').style.transform = 'none'; return; }
+    /* the old slide runs first: it cancels every animation on the question, and that took the screen's own slide with
+       it, so the question snapped into place while the screen was still on its way down */
+    const r = _s.apply(this, arguments);
+    /* and the old slide starts an animation of its own on the question. The rule above keeps it from showing, but
+       while it runs the browser will not start the screen's slide either, so the question jumped into place */
+    document.getElementById('qscreen')?.getAnimations().forEach(a => { if (!(a instanceof CSSTransition)) a.cancel(); });
+    G.classList.toggle('monup', !up);
+    if (up && was) lit();
+    return r;
+  };
+  function lit() { if (P.rm) return; setTimeout(() => { mon.classList.remove('lit'); void mon.offsetWidth; mon.classList.add('lit'); }, 520); }
+  /* the way back from a turn can bring the screen down early, blank, while the field is still dimming: the next
+     question is not built yet, so the screen lands empty and the question comes on once it is */
+  let downAt = 0;
+  window.__monDown = () => { if (!G.classList.contains('monup')) return; downAt = performance.now(); G.classList.add('monblank'); G.classList.remove('monup'); lit(); };
+  /* the question comes on once it is built and the screen has landed */
+  setInterval(() => { if (G.classList.contains('monblank') && S.phase === 'question' && performance.now() - downAt > (P.rm ? 0 : 600)) G.classList.remove('monblank');
+    /* a question on screen always has the screen down (Play again resets the game without the slide) */
+    if (S.phase === 'question' && !S.briefing && G.classList.contains('monup')) G.classList.remove('monup'); }, 60);
+  /* no star stream on the way back: the cockpit is not flying anywhere, only the screen is coming down */
+  const _w = window.__warp;
+  if (_w) window.__warp = function (ms) { if (G.classList.contains('homing')) return; return _w.apply(this, arguments); };
+})();
+</script>
 </body>
 
 
