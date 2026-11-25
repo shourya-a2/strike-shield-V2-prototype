@@ -2076,7 +2076,7 @@ body.rm .dmg *{animation:none!important;opacity:.6}
       <label class="pl">Turn every <select id="pc-set"><option value="3">3 questions</option><option value="2">2 questions</option></select></label>
       <label class="pl">Bomb blast <select id="pc-blast"><option value="split" selected>Cell −500, around it −200</option><option value="full">Everyone in blast −500</option><option value="single">One player only (live rule)</option></select></label>
       <button class="pc" id="pc-sound" type="button" aria-pressed="true">Sound: on</button>
-      <label class="pl">Music <select id="pc-track" autocomplete="off"><option value="off">Off</option><option value="loop" selected>Loop WIP 1</option><option value="fear">Without Fear</option></select></label>
+      <label class="pl">Music <select id="pc-track" autocomplete="off"><option value="off">Off</option><option value="arcade" selected>Spaceship Arcade (Serhii Kliets)</option><option value="loop">Loop WIP 1</option><option value="fear">Without Fear</option></select></label>
       <label class="pl">Territory <select id="pc-terr"><option value="circle" selected>1. Circles (size = area)</option><option value="squares">2. Land tiles</option><option value="one">One square each</option></select></label>
 
       <label class="pl">Radar look <select id="pc-radar"><option value="live" selected>Live scope (sweep, rings, readouts)</option><option value="basic">Basic</option></select></label>
@@ -7038,9 +7038,9 @@ body.rm .mapv .base.me::after{animation:none;opacity:.6}
     play();
   }
   /* ===== music tracks (assets/music/CREDITS.txt). Quieter while you answer, louder on your turn ===== */
-  const FILES = { loop: 'loop-wip1.ogg', fear: 'without-fear.ogg', tower: 'tower.mp3', magic: 'magic.mp3', awake: 'awake.mp3', blocky: 'blocky.mp3', lumen: 'lumen.mp3', cabin: 'cabin.mp3' };
+  const FILES = { arcade: '../fable/music/spaceship-arcade.mp3', loop: 'loop-wip1.ogg', fear: 'without-fear.ogg', tower: 'tower.mp3', magic: 'magic.mp3', awake: 'awake.mp3', blocky: 'blocky.mp3', lumen: 'lumen.mp3', cabin: 'cabin.mp3' };
   /* levels matched by measured loudness, so switching tracks doesn't jump in volume */
-  const LEVEL = { loop: .5, fear: .5, tower: .54, magic: .56, awake: .5, blocky: .34, lumen: .33, cabin: .51 };
+  const LEVEL = { arcade: .34, loop: .5, fear: .5, tower: .54, magic: .56, awake: .5, blocky: .34, lumen: .33, cabin: .51 };
   let el = null, src = null, trackGain = null;
   /* browsers restore a select's last value on reload, which could leave the music "Off"; always start on the default */
   { const sel = $('#pc-track'), d = sel && [...sel.options].find(o => o.defaultSelected); if (d) sel.value = d.value; }
@@ -9604,8 +9604,8 @@ body.rm.ckstyle .mapv .base .st2ship{animation:none}
 (() => {
   /* the Music choice is remembered in this browser, so a reload doesn't start the default track again */
   const sel = $('#pc-track'); if (!sel) return;
-  try { const v = localStorage.getItem('sns-track3'); if (v && [...sel.options].some(o => o.value === v)) { sel.value = v; window.__track = v; } } catch (e) {}
-  sel.addEventListener('change', () => { try { localStorage.setItem('sns-track3', sel.value); } catch (e) {} });
+  try { const v = localStorage.getItem('fable-track'); if (v && [...sel.options].some(o => o.value === v)) { sel.value = v; window.__track = v; } } catch (e) {}
+  sel.addEventListener('change', () => { try { localStorage.setItem('fable-track', sel.value); } catch (e) {} });
 })();
 </script>
 <style>
@@ -15268,9 +15268,9 @@ body.rm .intro2 .i2-stars{animation:none}
     const RM = !!P.rm, GW = G.offsetWidth, GH = G.offsetHeight, K = Math.min(GW / 1366, GH / 657);
     const ov = document.createElement('div'); ov.className = 'intro2' + (RM ? ' still' : '');
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'How to play Space Wars');
-    const NDOTS = 5;
+    const NDOTS = 6;
     ov.innerHTML = `<i class="i2-stars"></i><div class="mapv m-circle i2field" data-strike="mid"><div class="wrap i2cam"></div></div>
-      <div class="i2-title"><h1>SPACE WARS</h1><p>A quiz battle for your whole class</p></div>
+      <div class="i2-title"><h1>SPACE WARS</h1></div>
       <div class="i2-cap"></div>
       <div class="i2-foot"><span class="i2-dots">${'<i></i>'.repeat(NDOTS)}</span><span class="i2-hint">Click to continue</span></div>
       <button class="i2-skip" type="button">Skip intro</button>`;
@@ -15345,7 +15345,8 @@ body.rm .intro2 .i2-stars{animation:none}
     function say(html, sub, plain) {
       cap.querySelectorAll('.i2-line').forEach(l => { l.classList.remove('on'); l.classList.add('off'); setTimeout(() => l.remove(), 300); });
       if (!html) return;
-      const l = document.createElement('p'); l.className = 'i2-line'; l.innerHTML = html + (sub ? `<small>${sub}</small>` : ''); cap.appendChild(l);
+      /* one line only (2026-11-24): the smaller second line is no longer drawn; screen readers still hear it */
+      const l = document.createElement('p'); l.className = 'i2-line'; l.innerHTML = html; cap.appendChild(l);
       /* the new line waits for the old one to leave, so two lines are never on screen together */
       setTimeout(() => l.classList.add('on'), cap.querySelector('.i2-line.off') ? 240 : 30);
       announce?.(plain + (sub ? '. ' + sub : ''));
@@ -15354,32 +15355,38 @@ body.rm .intro2 .i2-stars{animation:none}
     /* ---- the beats. Each one has an enter (what plays) and a settle (where it leaves things), so clicking ahead
        never leaves a half-played beat behind ---- */
     let dome = null, ans = null;
+    /* the charge: a small Strike battery under your ship. A right answer lights a cell, it fills gold before the
+       strike, and the strike drains it (Fable, 2026-11-23) */
+    let bt = null;
+    function batt() { if (bt || !cast.me) return; bt = document.createElement('i'); bt.className = 'i2-batt'; bt.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 1.5 L4.5 13.2 H10.8 L8.4 22.5 L19.5 9.6 H13.1 Z"/></svg><i></i><i></i><i></i>';
+      bt.style.left = cast.me.x + 'px'; bt.style.top = (cast.me.y + 56 * K + 36) + 'px'; cam.appendChild(bt); requestAnimationFrame(() => bt.classList.add('on')); }
+    function cellOn(n, quiet) { batt(); [...bt.querySelectorAll('i')].forEach((c, i) => c.classList.toggle('on', i < n)); if (quiet) return; if (!RM) { bt.classList.remove('pop'); void bt.offsetWidth; bt.classList.add('pop'); } snd('cell'); }
+    function full(quiet) { batt(); cellOn(3, true); if (quiet && bt.classList.contains('full')) return; bt.classList.add('full'); if (quiet) return; if (!RM) { bt.classList.remove('pop'); void bt.offsetWidth; bt.classList.add('pop'); } snd('coin'); }
+    function drain(quiet) { if (!bt || bt.classList.contains('spent')) return; bt.classList.add('spent'); bt.classList.remove('full'); bt.querySelectorAll('i').forEach(c => c.classList.remove('on')); if (!quiet) snd('spent'); }
     const BEATS = [
       /* the title gets 3.4 s: the page is still busy for about a second after load, so its fade starts late */
       { dur: 3400, dot: -1,
-        enter() { ov.classList.add('t-on'); wide(true); look(cast.me.x, cast.me.y, 1.15, true); snd('turn'); announce?.('Space Wars. A quiz battle for your whole class.'); },
-        settle() { ov.classList.remove('t-on'); ov.classList.add('t-off'); } },
+        enter() { ov.classList.add('t-on', 'f-on', 'f-dim'); wide(true); look(cast.me.x, cast.me.y, 1.15, true); snd('title'); announce?.('Space Wars. A quiz battle for your whole class.'); },
+        settle() { ov.classList.remove('t-on', 'f-dim'); ov.classList.add('t-off'); } },
       { dur: 2800, dot: 0,
-        enter() { ov.classList.add('f-on'); dimAllBut([cast.me]); look(cast.me.x, cast.me.y, 1.75);
+        enter() { ov.classList.add('f-on'); dimAllBut([cast.me]); look(cast.me.x, cast.me.y, 1.75); snd('beat');
           say('This is <em>you</em>', 'Your ship, inside your orbit', 'This is you');
           after(700, () => anim(cast.me.t, [{ scale: 1 }, { scale: 1.1 }, { scale: 1 }], { duration: 700, easing: 'cubic-bezier(.3,1.4,.5,1)' })); },
         settle() {} },
-      { dur: 3800, dot: 1,
+      { dur: 3000, dot: 1,
         enter() {
           say('Right answers <em>grow your orbit</em>', 'Every correct answer adds points', 'Right answers grow your orbit');
           /* the camera is centred on you, so your orbit is at the camera's focus */
           const m = { x: GW / 2, y: GH * .42 };
-          ans = document.createElement('div'); ans.className = 'i2-ans'; ans.innerHTML = '<span class="pill">Correct</span>Auditory nerve';
-          ans.style.left = Math.max(130, m.x - 330 * K) + 'px'; ans.style.top = (m.y + 30 * K) + 'px'; ov.appendChild(ans);
-          after(350, () => ans.classList.add('on'));
-          after(1150, () => {
-            const a = { x: parseFloat(ans.style.left), y: parseFloat(ans.style.top) }, p = document.createElement('span'); p.className = 'i2-plus'; p.textContent = '+600';
+          /* no answer card (2026-11-24): the +600 appears just above your orbit and drops into it */
+          after(700, () => {
+            const a = { x: m.x, y: m.y - 118 * K }, p = document.createElement('span'); p.className = 'i2-plus'; p.textContent = '+600';
             p.style.left = a.x + 'px'; p.style.top = a.y + 'px'; ov.appendChild(p);
             const fly = anim(p, [{ transform: 'translate(0,0) scale(.7)', opacity: 0 }, { transform: 'translate(0,-14px) scale(1.15)', opacity: 1, offset: .25 },
               { transform: `translate(${m.x - a.x}px,${m.y - a.y}px) scale(.8)`, opacity: .9 }], { duration: 750, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
-            const land = () => { p.remove(); size('me', 112 * K); ring({ x: cast.me.x, y: cast.me.y }, 112 * K); snd('coin'); };
+            const land = () => { p.remove(); size('me', 112 * K); ring({ x: cast.me.x, y: cast.me.y }, 112 * K); snd('passed'); };
             if (fly) fly.onfinish = land; else land(); });
-          after(2700, () => ans?.classList.add('off')); },
+          },
         settle() { size('me', 112 * K); ans?.remove(); ans = null; ov.querySelectorAll('.i2-plus').forEach(e => e.remove()); } },
       { dur: 3300, dot: 2,
         enter() { undim(); wide();
@@ -15387,8 +15394,16 @@ body.rm .intro2 .i2-stars{animation:none}
           after(900, () => { medal('lead', 1); medal('two', 2); medal('t1', 3); snd('passed');
             anim(cast.lead.t, [{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 800, easing: 'cubic-bezier(.3,1.4,.5,1)' }); }); },
         settle() { undim(); medal('lead', 1); medal('two', 2); medal('t1', 3); } },
-      { dur: 4300, dot: 3,
-        enter() { dimAllBut([cast.me, cast.t1, cast.t2]);
+      /* strike power (2026-11-24): the designer noticed the intro never said what charges a strike. Its own beat now:
+         the camera comes in on your ship and its battery, three right answers light three cells, and a full charge
+         turns gold. The line says what the cells are, the strike beat after it spends them */
+      { dur: 3400, dot: 3,
+        enter() { dimAllBut([cast.me]); batt(); look(cast.me.x, cast.me.y + 40 * K, 1.9); snd('beat');
+          say('Right answers <em class="g">charge your strike</em>', 'Three right answers make a full charge, the strongest strike', 'Right answers charge your strike');
+          after(800, () => cellOn(1)); after(1250, () => cellOn(2)); after(1700, () => cellOn(3)); after(2050, () => full()); },
+        settle() { full(true); } },
+      { dur: 3700, dot: 4,
+        enter() { dimAllBut([cast.me, cast.t1, cast.t2]); wide(); full(true);
           say('<em>Strike</em> to shrink their orbits', 'You get a turn after every 3 questions', 'Strike to shrink their orbits');
           const a = cast.t1, b = cast.t2, pad = 22 * K;
           const x0 = Math.min(a.x - a.d / 2, b.x - b.d / 2) - pad, x1 = Math.max(a.x + a.d / 2, b.x + b.d / 2) + pad;
@@ -15396,18 +15411,19 @@ body.rm .intro2 .i2-stars{animation:none}
           const box = fx('i2-box'); Object.assign(box.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
           after(300, () => box.classList.add('on'));
           const hit = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-          after(1200, () => { beam({ x: cast.me.x, y: cast.me.y }, hit, '', 560); snd('fire'); });
-          after(1500, () => { try { if (!RM) window.__islam?.(ov); } catch (e) {} });
-          after(2500, () => {
+          after(1200, () => { beam({ x: cast.me.x, y: cast.me.y }, hit, '', 560); snd('fire'); drain(); });
+          /* the full-screen STRIKE! card is off the intro (2026-11-24): it plays after a triple hit in the game now,
+             so the beam goes straight into the hit */
+          after(1720, () => {
             ['t1', 't2'].forEach((k, i) => { const c = cast[k]; shrink(k); dmg(k, '−300');
               if (!RM) { const w = fx('mb-wave'); w.style.left = c.x + 'px'; w.style.top = c.y + 'px'; w.style.setProperty('--wr', (c.d * 1.9) + 'px'); setTimeout(() => w.remove(), 900); }
               anim(c.b, [{ translate: '0 0' }, { translate: `${i ? 7 : -7}px 3px` }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' }); });
             snd('hit'); });
-          after(3600, () => box.classList.remove('on')); },
-        settle() { ['t1', 't2'].forEach(shrink);
+          after(3000, () => box.classList.remove('on')); },
+        settle() { ['t1', 't2'].forEach(shrink); drain(true);
           cam.querySelectorAll('.i2-box,.i2-beam,.mb-wave,.mb-dmg').forEach(e => e.remove()); } },
-      { dur: 3500, dot: 4,
-        enter() { dimAllBut([cast.me, cast.c]);
+      { dur: 3500, dot: 5,
+        enter() { dimAllBut([cast.me, cast.c]); snd('beat');
           say('Or <em>shield</em> to block a strike', 'It stops the next one aimed at you', 'Or shield to block a strike');
           dome = fx('i2-dome'); const dd = cast.me.d * 1.5; Object.assign(dome.style, { left: cast.me.x + 'px', top: cast.me.y + 'px', width: dd + 'px', height: dd + 'px' });
           if (RM) dome.style.opacity = 1; else dome.animate([{ scale: .4, opacity: 0 }, { scale: 1.06, opacity: 1, offset: .7 }, { scale: 1, opacity: 1 }], { duration: 600, delay: 250, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'both' });
@@ -15420,9 +15436,11 @@ body.rm .intro2 .i2-stars{animation:none}
             snd('blocked'); });
           after(3000, () => { if (dome) anim(dome, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }); }); },
         settle() { cam.querySelectorAll('.i2-dome,.i2-word,.i2-beam,.i2-ring').forEach(e => e.remove()); dome = null; } },
-      { dur: 2300, dot: 5, last: true,
-        enter() { undim(); say('Your <em>first question</em> is coming', '', 'Your first question is coming');
-          look(cast.me.x, cast.me.y, 2.4); after(1300, () => ov.classList.remove('f-on')); },
+      { dur: 2000, dot: 6, last: true,
+        enter() { undim(); snd('beat'); say('Your <em>first question</em> is coming', '', 'Your first question is coming');
+          /* the zoom would enlarge the spent battery under your ship until it sat on this line: it fades out first */
+          bt?.classList.remove('on');
+          look(cast.me.x, cast.me.y, 2.4); },
         settle() {} }];
 
     /* ---- running it ---- */
@@ -15692,6 +15710,609 @@ body.rm #mon,html body.rm .game #qscreen.qscreen,html body.rm .game #st2hud,html
   if (_w) window.__warp = function (ms) { if (G.classList.contains('homing')) return; return _w.apply(this, arguments); };
 })();
 </script>
+<!-- FABLE START -->
+<style>
+/* ===== Fable: one sound engine (2026-11-23) =====
+   Every game cue that used to come from a Kenney sample now comes from one synthesised set, built for the cockpit:
+   lasers, impacts, shields, radio blips, the screen powering on and off, through one master chain (space reverb,
+   compressor, limiter). The answer chimes, the launch beats and the landing fanfare keep their own synths, which were
+   tuned in earlier rounds; this set is designed to sit with them. Sound starts on in this copy (the designer asked
+   for sound to be the point of this round); the speaker button in the corner mutes it, and the choice is remembered */
+.fsnd{position:absolute;z-index:120;left:14px;bottom:14px;width:40px;height:40px;border:0;border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;color:#dff6ff;background:rgba(8,18,48,.78);
+  box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.55),0 0 18px rgba(60,190,255,.18),0 6px 16px rgba(0,0,0,.45);
+  transition:transform .18s cubic-bezier(.2,.9,.3,1.4),box-shadow .2s,opacity .3s}
+.fsnd:hover{transform:scale(1.08);box-shadow:inset 0 0 0 2px #8be6ff,0 0 26px rgba(60,190,255,.4),0 6px 16px rgba(0,0,0,.45)}
+.fsnd:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.fsnd svg{width:22px;height:22px;display:block}
+.fsnd .w{transition:opacity .2s}
+.fsnd.off .w{opacity:0}
+.fsnd .x{opacity:0;transition:opacity .2s}
+.fsnd.off .x{opacity:1}
+.fsnd.off{color:#8ea6d6;box-shadow:inset 0 0 0 1.5px rgba(142,166,214,.4),0 6px 16px rgba(0,0,0,.45)}
+/* the little ring that breathes while sound plays, so the button reads as live */
+.fsnd::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(95,216,255,.6);opacity:0;pointer-events:none}
+.fsnd.ping::after{animation:fsndPing .7s ease-out}
+@keyframes fsndPing{0%{opacity:.9;transform:scale(.8)}100%{opacity:0;transform:scale(1.5)}}
+/* the sound check: every cue in game order, to judge by ear (Prototype controls → Sound check) */
+.fchk{position:absolute;z-index:130;left:50%;top:50%;translate:-50% -50%;width:560px;max-height:92%;overflow:auto;padding:18px 20px 16px;border-radius:14px;
+  background:rgba(6,14,36,.97);box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.6),0 20px 60px rgba(0,0,0,.6);color:#e6f0ff;font:500 14px 'Exo 2',sans-serif}
+.fchk h3{margin:0 0 4px;font:800 16px 'Exo 2',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8fe4ff}
+.fchk p{margin:0 0 12px;color:#9fb6da;font-size:12.5px}
+.fchk ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.fchk li{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px}
+.fchk li.now{background:rgba(95,216,255,.14);box-shadow:inset 0 0 0 1px rgba(95,216,255,.6)}
+.fchk li button{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:#4fe3ff;color:#02222e;font-size:12px;cursor:pointer}
+.fchk li span{flex:1}
+.fchk li small{color:#8ea6d6;display:block;font-size:11px}
+.fchk .row{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.fchk .row button{padding:7px 14px;border:0;border-radius:8px;background:rgba(95,216,255,.16);color:#dff6ff;font:600 13px 'Exo 2',sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(95,216,255,.45)}
+</style>
+<script>
+(() => {
+  /* ---------- the engine ---------- */
+  let ac = null, master, comp, lim, verb, verbSend, dry, space;
+  const SR = () => ac.sampleRate;
+  function boot() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return ac; }
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12; lim.connect(ac.destination);
+    comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .18; comp.connect(lim);
+    master = ac.createGain(); master.gain.value = .85; master.connect(comp);
+    dry = ac.createGain(); dry.gain.value = 1; dry.connect(master);
+    /* the space: a generated impulse (1.6 s of decaying noise, darker as it fades) through a convolver, plus a slow
+       stereo echo for the "radio in a big cockpit" tail. One send for every cue */
+    verb = ac.createConvolver(); { const n = Math.floor(SR() * 1.6), b = ac.createBuffer(2, n, SR());
+      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const e = Math.pow(1 - i / n, 2.6); const w = (Math.random() * 2 - 1); lp += (w - lp) * (.9 - .85 * i / n); d[i] = lp * e; } }
+      verb.buffer = b; }
+    const vg = ac.createGain(); vg.gain.value = .9; verb.connect(vg); vg.connect(master);
+    space = ac.createDelay(1); space.delayTime.value = .31; const fb = ac.createGain(); fb.gain.value = .28; const slp = ac.createBiquadFilter(); slp.type = 'lowpass'; slp.frequency.value = 2400;
+    space.connect(slp); slp.connect(fb); fb.connect(space); const sw = ac.createGain(); sw.gain.value = .5; slp.connect(sw); sw.connect(master);
+    verbSend = ac.createGain(); verbSend.gain.value = 1; verbSend.connect(verb); verbSend.connect(space);
+    return ac;
+  }
+  addEventListener('pointerdown', boot, true); addEventListener('keydown', boot, true);
+  const now = () => ac.currentTime;
+  /* a voice: oscillator → filter → gain, with an envelope, a pitch ramp, and a wet share into the space */
+  function tone(f, { t = 0, d = .3, v = .12, type = 'sine', to, a = .005, r, wet = .25, lp, hp, q = .7, det = 0, pan = 0, curve = 'exp' } = {}) {
+    if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = now() + t, t1 = t0 + d;
+    o.type = type; o.frequency.setValueAtTime(f, t0); o.detune.value = det;
+    if (to) (curve === 'lin' ? o.frequency.linearRampToValueAtTime(to, t1) : o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t1));
+    let node = o;
+    if (lp) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; fl.Q.value = q; node.connect(fl); node = fl; }
+    if (hp) { const fh = ac.createBiquadFilter(); fh.type = 'highpass'; fh.frequency.value = hp; node.connect(fh); node = fh; }
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(.0006, t1 + (r || 0));
+    let out = g; if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    node.connect(g); out.connect(dry); if (wet) { const ws = ac.createGain(); ws.gain.value = wet; out.connect(ws); ws.connect(verbSend); }
+    o.start(t0); o.stop(t1 + (r || 0) + .05);
+  }
+  /* shaped noise: a burst through a sweeping filter */
+  function noise({ t = 0, d = .3, v = .2, type = 'lowpass', f0 = 1200, f1, q = .8, a = .004, wet = .2, pan = 0 } = {}) {
+    if (!ac) return; const n = Math.max(1, Math.floor(SR() * d)), b = ac.createBuffer(1, n, SR()), ch = b.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), t0 = now() + t;
+    s.buffer = b; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t0); if (f1) fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + d);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(.0006, t0 + d);
+    let out = g; if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    s.connect(fl); fl.connect(g); out.connect(dry); if (wet) { const ws = ac.createGain(); ws.gain.value = wet; out.connect(ws); ws.connect(verbSend); }
+    s.start(t0); s.stop(t0 + d + .02);
+  }
+  /* a sub thump: a sine dropping fast, no reverb */
+  const thump = (t = 0, v = .5, f0 = 150, f1 = 38, d = .42) => tone(f0, { t, d, v, to: f1, wet: 0, a: .003 });
+  const N = { C4: 261.6, E4: 329.6, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, G5: 784, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5, G6: 1568, C7: 2093, E7: 2637, G7: 3136 };
+  const amt = () => (window.S && S.hitAmt) || 300;
+  const CUES = {
+    /* the pointer: a tick so small it is felt rather than heard */
+    hover: () => { noise({ d: .03, v: .035, type: 'bandpass', f0: 3200, q: 2, wet: 0 }); },
+    /* a key pressed: two blips going up, with a click */
+    select: () => { noise({ d: .02, v: .08, type: 'highpass', f0: 2000, wet: 0 }); tone(N.A5, { d: .08, v: .08, wet: .1 }); tone(N.E6, { t: .06, d: .16, v: .09, wet: .3 }); },
+    back: () => { tone(N.E6, { d: .07, v: .07, wet: .1 }); tone(N.A5, { t: .06, d: .16, v: .07, wet: .25 }); },
+    /* the screen powers on: a rising sweep, the hiss of the tube, then a bright ping as the picture locks */
+    boot: () => { tone(140, { d: .34, v: .07, type: 'sawtooth', to: 1100, lp: 1400, wet: .15, a: .02 }); noise({ d: .4, v: .05, type: 'lowpass', f0: 400, f1: 5000, wet: .15 });
+      tone(N.E6, { t: .3, d: .5, v: .07, wet: .5 }); tone(N.B5, { t: .3, d: .3, v: .04, wet: .4 }); },
+    /* the screen powers off: a short dive and a pop */
+    off: () => { tone(900, { d: .22, v: .07, type: 'sawtooth', to: 70, lp: 900, wet: .1 }); noise({ t: .18, d: .05, v: .1, type: 'lowpass', f0: 600, wet: .1 }); },
+    /* your turn: a soft "ready" ping; the launch beats carry the drama */
+    turn: () => { tone(N.E5, { d: .22, v: .07, type: 'triangle', wet: .4 }); tone(N.B5, { t: .1, d: .5, v: .07, type: 'triangle', wet: .5 }); },
+    /* the warp: air rushing past, a band of noise sweeping up, under a low riser */
+    charge: () => { noise({ d: .95, v: .22, type: 'bandpass', f0: 180, f1: 3600, q: 1.2, a: .15, wet: .3 }); tone(60, { d: .9, v: .14, type: 'sawtooth', to: 220, lp: 500, wet: 0, a: .2 }); },
+    /* the laser: a dive in pitch with a crack at the start and a sub kick; heavier the more you charged */
+    fire: () => { const k = amt() >= 500 ? 1.35 : amt() >= 300 ? 1.1 : amt() >= 100 ? .85 : .6;
+      noise({ d: .04, v: .22 * k, type: 'highpass', f0: 1500, wet: .1 });
+      tone(1500 * k, { d: .38, v: .14 * k, type: 'square', to: 160, lp: 3200, wet: .3 }); tone(1500 * k, { d: .38, v: .09 * k, type: 'sawtooth', to: 150, det: 9, lp: 2400, wet: .3 });
+      tone(4200, { d: .16, v: .05 * k, to: 7000, wet: .2 }); thump(0, .32 * k, 110, 40, .3);
+      if (amt() >= 500) { tone(760, { t: .02, d: .5, v: .06, type: 'sawtooth', to: 90, det: -7, lp: 1200, wet: .4 }); noise({ t: .05, d: .4, v: .08, type: 'bandpass', f0: 2400, f1: 300, q: 1.5, wet: .3 }); } },
+    /* the impact: a sub boom, a low burst of air, and a ring of metal on the ship hit */
+    hit: (o = {}) => { const k = (o.vol || 1) * (amt() >= 500 ? 1.25 : amt() >= 300 ? 1 : amt() >= 100 ? .8 : .55), r = o.rate || 1;
+      thump(0, .6 * k, 150, 34, .5); noise({ d: .34, v: .3 * k, type: 'lowpass', f0: 2200, f1: 180, wet: .3 });
+      tone(420 * r, { t: .01, d: .45, v: .05 * k, type: 'triangle', to: 300 * r, wet: .5 }); tone(640 * r, { t: .01, d: .3, v: .03 * k, type: 'triangle', wet: .5 });
+      if (amt() >= 500) { thump(.06, .4, 90, 30, .7); tone(N.C6, { t: .22, d: .6, v: .05, wet: .6 }); tone(N.G6, { t: .3, d: .7, v: .04, wet: .6 }); } },
+    /* a shield takes it: a clang of glass and a shimmer that lingers */
+    blocked: () => { [1, 1.52, 2.07, 2.83].forEach((m, i) => tone(520 * m, { d: .45 - i * .06, v: .07 - i * .012, type: 'triangle', wet: .55, pan: i % 2 ? .2 : -.2 }));
+      noise({ d: .35, v: .09, type: 'bandpass', f0: 2600, f1: 6500, q: 1.4, wet: .5 }); thump(0, .22, 120, 50, .25); tone(N.E6, { t: .12, d: .9, v: .035, wet: .7 }); },
+    /* your shield closes: crystal notes rising through the space, and a soft seal at the end */
+    shield: () => { [N.E5, N.G5, N.B5, N.E6, N.G6].forEach((f, i) => tone(f, { t: i * .07, d: .9, v: .055, wet: .6 }));
+      tone(N.E4, { d: 1.1, v: .06, type: 'triangle', lp: 900, wet: .4, a: .25 }); noise({ t: .35, d: .3, v: .05, type: 'bandpass', f0: 5000, f1: 1200, q: 1.2, wet: .5 }); thump(.42, .14, 140, 60, .3); },
+    absorbed: () => { [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => tone(f, { t: i * .08, d: .8, v: .07, wet: .6 })); },
+    /* you got hit: the thud, a crackle, and a short two-tone alarm; firm, never frightening */
+    struck: () => { thump(0, .5, 130, 36, .45); noise({ d: .3, v: .24, type: 'lowpass', f0: 1800, f1: 200, wet: .25 }); noise({ t: .05, d: .25, v: .07, type: 'bandpass', f0: 4000, q: 3, wet: .2 });
+      tone(N.E5, { t: .18, d: .14, v: .06, type: 'square', lp: 2000, wet: .3 }); tone(N.A4, { t: .34, d: .3, v: .06, type: 'square', lp: 2000, wet: .3 }); },
+    /* someone is aiming at you: three radar blips, far off */
+    incoming: () => { [0, .11, .22].forEach((t, i) => tone(1600 - i * 120, { t, d: .05, v: .06, wet: .6 })); },
+    overheat: () => { tone(N.A4, { d: .5, v: .07, to: 220, type: 'triangle', wet: .2 }); },
+    /* you climbed a place: two bright notes up */
+    passed: () => { tone(N.G5, { d: .14, v: .09, type: 'triangle', wet: .3 }); tone(N.C6, { t: .1, d: .4, v: .1, type: 'triangle', wet: .5 }); tone(N.E6, { t: .2, d: .5, v: .06, wet: .5 }); },
+    /* the strike is charged: a glissando up into a bright chord, with sparks */
+    coin: () => { tone(400, { d: .26, v: .07, type: 'triangle', to: 2400, wet: .3 });
+      [N.C6, N.E6, N.G6, N.C7].forEach((f, i) => { tone(f, { t: .2 + i * .04, d: .7, v: .08, type: 'triangle', wet: .5 }); tone(f * 2, { t: .2 + i * .04, d: .25, v: .02, wet: .4 }); });
+      [N.C7, N.E7, N.G7].forEach((f, i) => tone(f, { t: .45 + i * .05, d: .2, v: .03, wet: .5 })); thump(.2, .16, 160, 70, .3); },
+    /* the strike's charge leaves the battery: three blips down and a buzz that dies */
+    spent: () => { [N.G5, N.E5, N.C5].forEach((f, i) => tone(f, { t: i * .09, d: .14, v: .06, type: 'square', lp: 2400, wet: .2 })); tone(140, { t: .25, d: .5, v: .05, type: 'sawtooth', to: 50, lp: 700, wet: .1 }); },
+    /* one cell of charge lands: a tiny sparkle */
+    cell: () => { [N.C7, N.E7, N.G7].forEach((f, i) => tone(f, { t: i * .035, d: .16, v: .03, wet: .4 })); tone(N.C6, { d: .12, v: .04, type: 'triangle', wet: .2 }); },
+    /* a question arrives on the screen: a tiny radio chirp */
+    rx: () => { tone(1900, { d: .04, v: .04, wet: .5 }); tone(2500, { t: .05, d: .06, v: .04, wet: .5 }); },
+    /* a soft whoosh for a beat change */
+    beat: () => { noise({ d: .35, v: .08, type: 'bandpass', f0: 600, f1: 2400, q: 1, a: .08, wet: .3 }); },
+    /* the title: a low boom, then a shimmer swelling up through the space */
+    title: () => { thump(0, .5, 90, 32, .9); noise({ d: 1.4, v: .07, type: 'bandpass', f0: 300, f1: 4000, q: 1, a: .5, wet: .6 });
+      [N.C5, N.G5, N.E6].forEach((f, i) => tone(f, { t: .25 + i * .12, d: 1.6, v: .05, type: 'triangle', wet: .7, a: .3 })); },
+    count: () => { tone(N.A5, { d: .1, v: .08, wet: .2 }); },
+    go: () => { [N.A4, N.E5, N.A5].forEach((f, i) => tone(f, { t: i * .05, d: .7, v: .09, type: 'triangle', wet: .4 })); },
+    /* the end: a fanfare up, a boom under it, and a long shimmer */
+    finish: () => { thump(0, .45, 120, 36, .8); [N.C5, N.E5, N.G5, N.C6, N.E6].forEach((f, i) => { tone(f, { t: i * .11, d: 1.2, v: .09, type: 'triangle', wet: .5 }); tone(f, { t: i * .11, d: .8, v: .03, type: 'sawtooth', lp: 1800, wet: .5 }); });
+      tone(N.G6, { t: .6, d: 1.6, v: .04, wet: .7 }); noise({ t: .5, d: 1.2, v: .05, type: 'bandpass', f0: 3000, f1: 7000, q: 1, a: .3, wet: .6 }); },
+    faceoff: () => { tone(300, { d: .5, v: .06, to: 900, wet: .3 }); },
+    /* a triple hit (2026-11-24): the card slams in on a deep double boom, a crash that falls away, and a bright
+       brass stab that rings out into the space */
+    bighit: () => { thump(0, .7, 120, 28, .8); thump(.11, .45, 90, 26, .7); noise({ d: .9, v: .26, type: 'lowpass', f0: 5000, f1: 160, wet: .45 });
+      noise({ d: .06, v: .2, type: 'highpass', f0: 2500, wet: .2 });
+      [N.C4, N.G4, N.C5, N.E5, N.G5].forEach((f, i) => { tone(f, { t: .04, d: .95, v: .05, type: 'sawtooth', lp: 2600, det: i % 2 ? 7 : -7, wet: .55 }); tone(f * 2, { t: .04, d: .5, v: .025, type: 'triangle', wet: .6 }); });
+      [N.C6, N.E6, N.G6, N.C7].forEach((f, i) => tone(f, { t: .35 + i * .06, d: .9, v: .035, wet: .75 })); },
+  };
+  const DESC = { hover: ['Hover', 'pointing at a key or a ship'], select: ['Select', 'a key pressed'], boot: ['Screen on', 'the screen comes down and lights up'], off: ['Screen off', 'the screen goes dark and rises'],
+    turn: ['Your turn', 'the battlefield opens'], charge: ['Warp', 'the stars stream past'], fire: ['Fire', 'your laser leaves'], hit: ['Hit', 'once per ship hit'], blocked: ['Blocked', 'a shield takes your strike'],
+    shield: ['Shield up', 'you chose Shield'], struck: ['Struck', 'someone hit you while you answer'], incoming: ['Incoming', 'someone is aiming at you'], passed: ['Climbed', 'you passed a classmate'],
+    coin: ['Strike ready', 'the third right answer'], spent: ['Strike spent', 'the intro\'s battery empties as it fires'], bighit: ['Triple hit', 'one strike hits three or more ships'], title: ['Title', 'the intro opens'], beat: ['Beat', 'the intro moves on'], finish: ['Mission complete', 'the end card'] };
+  const ORDER = ['title', 'beat', 'boot', 'hover', 'select', 'coin', 'off', 'turn', 'charge', 'fire', 'hit', 'bighit', 'blocked', 'passed', 'spent', 'shield', 'struck', 'incoming', 'finish'];
+  const btn = document.createElement('button');
+  /* one moment, one sound: several layers of the prototype cue the same moment (two warps at a launch, a fire per
+     beam), so a repeat inside its window is dropped, as the sample player used to do. Hits may stack */
+  const GAP = { hover: 80, charge: 1500, turn: 1500, shield: 1200, select: 250, fire: 300, struck: 600, finish: 3000, back: 400, boot: 500, off: 500, spent: 1000, coin: 800, blocked: 120 }, lastAt = {};
+  function play(k, o) { if (!CUES[k]) return null; const gap = GAP[k], t = performance.now(); if (gap && !(o && o.loop)) { if (t - (lastAt[k] || -1e9) < gap) return null; lastAt[k] = t; }
+    (window.__sfx = window.__sfx || []).push(k + '~'); if (window.__soundOff) return null; boot(); try { CUES[k](o || {}); } catch (e) {} btn.classList.remove('ping'); void btn.offsetWidth; btn.classList.add('ping'); return null; }
+  window.FSND = { play, cues: CUES, order: ORDER, desc: DESC, boot };
+  /* every cue the game asks the sample player for comes here instead (the player hands everything to __synth) */
+  const route = () => { if (!window.SFX) return setTimeout(route, 50); window.SFX.__synth = (k, o) => play(k, o); };
+  route();
+
+  /* ---------- sound on, with a speaker button that remembers ---------- */
+  const want = () => { try { return localStorage.getItem('fable-sound') !== 'off'; } catch (e) { return true; } };
+  function setOn(on) {
+    try { localStorage.setItem('fable-sound', on ? 'on' : 'off'); } catch (e) {}
+    if (window.SFX) window.SFX.on = on;
+    window.__setSound?.(on);
+    const pc = document.getElementById('pc-sound'); if (pc) { pc.setAttribute('aria-pressed', on ? 'true' : 'false'); pc.textContent = `Sound: ${on ? 'on' : 'off'}`; }
+    btn.classList.toggle('off', !on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.setAttribute('aria-label', on ? 'Sound on. Press to mute' : 'Sound off. Press to unmute');
+    if (on && ac) play('select');
+  }
+  btn.className = 'fsnd'; btn.type = 'button';
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor" stroke="none"/><path class="w" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!!window.__soundOff); });
+  btn.addEventListener('pointerdown', e => e.stopPropagation());
+  addEventListener('DOMContentLoaded', () => {
+    G.appendChild(btn);
+    setOn(want());
+    /* the prototype control keeps working, and the button follows it */
+    document.getElementById('pc-sound')?.addEventListener('click', () => setTimeout(() => { const on = !window.__soundOff; btn.classList.toggle('off', !on); try { localStorage.setItem('fable-sound', on ? 'on' : 'off'); } catch (e) {} }, 0));
+    /* the music picker gets its "Calm to battle" layers back (the files are in assets/music/layers) */
+    const sel = document.getElementById('pc-track'); if (sel && ![...sel.options].some(o => o.value === 'layers')) { const o = document.createElement('option'); o.value = 'layers'; o.textContent = 'Calm to battle (3 layers)'; sel.appendChild(o); }
+    /* Sound check, in Prototype controls */
+    const pc = document.getElementById('pc-sound'); if (pc) { const b = document.createElement('button'); b.className = 'pc'; b.type = 'button'; b.textContent = 'Sound check'; b.addEventListener('click', openCheck); pc.after(b); }
+  });
+  function openCheck() {
+    document.querySelector('.fchk')?.remove();
+    const box = document.createElement('div'); box.className = 'fchk'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Sound check');
+    box.innerHTML = `<h3>Sound check</h3><p>Every cue, in the order the game plays them. Sound must be on.</p><ul>${ORDER.map(k => `<li data-k="${k}"><button type="button" aria-label="Play ${DESC[k][0]}">▶</button><span>${DESC[k][0]}<small>${DESC[k][1]}</small></span></li>`).join('')}</ul>
+      <div class="row"><button type="button" class="all">Play all in order</button><button type="button" class="x">Close</button></div>`;
+    box.addEventListener('pointerdown', e => e.stopPropagation()); box.addEventListener('click', e => e.stopPropagation());
+    box.addEventListener('click', e => { const li = e.target.closest('li'); if (li && e.target.tagName === 'BUTTON') { if (window.__soundOff) setOn(true); play(li.dataset.k); mark(li.dataset.k); } });
+    box.querySelector('.x').onclick = () => box.remove();
+    box.querySelector('.all').onclick = () => { if (window.__soundOff) setOn(true); let t = 0; ORDER.forEach(k => { setTimeout(() => { play(k); mark(k); }, t); t += k === 'title' || k === 'finish' ? 2200 : 1300; }); };
+    const mark = k => box.querySelectorAll('li').forEach(l => l.classList.toggle('now', l.dataset.k === k));
+    G.appendChild(box);
+  }
+})();
+</script>
+<style>
+/* ===== Fable: the screen is alive (2026-11-23) =====
+   At every hand-off the cockpit screen used to sit as a dead black rectangle: a quarter second before it rose at
+   the end of a set, and the whole way down after a turn until the question was built. Now it has a standby picture
+   (a dim grid, a soft glow, a blinking marker) while it waits, it powers off with a flash of light collapsing to a
+   line before it rises, and it powers on with a band of light rolling down the glass as the picture locks in. The
+   same power-on closes the intro, so the first question arrives the way every later one does */
+#mon .fstb{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(60% 55% at 50% 48%,rgba(60,150,255,.14),transparent 70%),
+    linear-gradient(rgba(120,190,255,.07) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,rgba(120,190,255,.07) 1px,transparent 1px) 0 0/48px 48px}
+#mon .fstb::after{content:'';position:absolute;left:22px;bottom:18px;width:8px;height:8px;border-radius:50%;background:#5fd8ff;box-shadow:0 0 10px #5fd8ff;animation:fstbBlink 1.1s steps(2,jump-none) infinite}
+@keyframes fstbBlink{50%{opacity:.15}}
+.game.monblank #mon .fstb,.game.fstandby #mon .fstb{opacity:1}
+html body .game.fstandby .qa{opacity:0!important;transition:none!important}
+/* the light effects ride over the screen, in a layer that moves with it */
+#fmonfx{position:absolute;z-index:40;left:96px;right:96px;top:8px;height:578px;border-radius:18px;overflow:hidden;pointer-events:none;
+  translate:0 var(--mony);transition:translate var(--mont) var(--mone)}
+#fmonfx .fscan{position:absolute;left:0;right:0;top:-120px;height:120px;opacity:0;
+  background:linear-gradient(180deg,transparent,rgba(140,220,255,.28) 45%,rgba(255,255,255,.75) 70%,transparent)}
+#fmonfx.fboot .fscan{animation:fscan .55s cubic-bezier(.3,.7,.3,1) forwards}
+@keyframes fscan{0%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(720px)}}
+#fmonfx .fflare{position:absolute;inset:0;opacity:0;background:radial-gradient(70% 60% at 50% 50%,rgba(255,255,255,.5),rgba(120,200,255,.22) 45%,transparent 75%)}
+#fmonfx.fboot .fflare{animation:fflare .5s ease-out forwards}
+@keyframes fflare{0%{opacity:1}100%{opacity:0}}
+/* power off: the picture folds into one bright line, which snaps shut */
+#fmonfx .fline{position:absolute;left:3%;right:3%;top:50%;height:3px;margin-top:-1.5px;opacity:0;background:#fff;box-shadow:0 0 20px 8px rgba(160,230,255,.85),0 0 60px 20px rgba(95,216,255,.35)}
+#fmonfx.foff .fline{animation:fline .26s cubic-bezier(.6,0,.9,.4) forwards}
+@keyframes fline{0%{opacity:.55;transform:scaleY(12)}40%{opacity:1;transform:scaleY(1)}100%{opacity:0;transform:scaleY(1) scaleX(0)}}
+@media (prefers-reduced-motion: reduce){#fmonfx{display:none}#mon .fstb::after{animation:none}}
+body.rm #fmonfx{display:none}
+</style>
+<script>
+(() => {
+  const mon = document.getElementById('mon'); if (!mon) return;
+  const face = mon.querySelector('.face'); const stb = document.createElement('i'); stb.className = 'fstb'; face.appendChild(stb);
+  const fx = document.createElement('div'); fx.id = 'fmonfx'; fx.setAttribute('aria-hidden', 'true'); fx.innerHTML = '<i class="fscan"></i><i class="fflare"></i><i class="fline"></i>';
+  mon.after(fx);
+  let lastBoot = 0, lastOff = 0;
+  const re = cls => { fx.classList.remove(cls); void fx.offsetWidth; fx.classList.add(cls); };
+  function bootFx() { const t = performance.now(); if (t - lastBoot < 500) return; lastBoot = t; if (!P.rm) re('fboot'); window.FSND?.play('boot'); setTimeout(() => fx.classList.remove('fboot'), 700); }
+  function offFx() { const t = performance.now(); if (t - lastOff < 500) return; lastOff = t; if (!P.rm) re('foff'); window.FSND?.play('off'); setTimeout(() => fx.classList.remove('foff'), 500); }
+  window.__fScreen = { bootFx, offFx };
+  /* the screen rising (your turn) powers off first; the screen landing powers on */
+  let wasUp = G.classList.contains('monup'), wasBrief = G.classList.contains('briefing');
+  new MutationObserver(() => {
+    const up = G.classList.contains('monup'), brief = G.classList.contains('briefing');
+    if (up && !wasUp) offFx();
+    /* the intro ends: the screen comes down in standby and boots when it has landed */
+    if (wasBrief && !brief && S.phase === 'question' && !up) { G.classList.add('fstandby'); setTimeout(() => { G.classList.remove('fstandby'); bootFx(); }, P.rm ? 0 : 640); }
+    wasUp = up; wasBrief = brief;
+  }).observe(G, { attributes: true, attributeFilter: ['class'] });
+  /* the way back from a turn: the screen's own "lit" flash marks the landing */
+  new MutationObserver(() => { if (mon.classList.contains('lit')) bootFx(); }).observe(mon, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+<style>
+/* ===== Fable: the intro says what answering is for (2026-11-23) =====
+   The intro's beats are edited in place in the intro block above (the one that builds .intro2); what is here is
+   the look of the one thing it gained: a small Strike battery under your ship. A right answer lights a cell of it
+   (beat 3), it fills and turns gold before the strike (beat 5), the strike drains it. So the loop a student will play
+   is shown once, in order: answer, charge, strike, charge again */
+.intro2 .i2-batt{position:absolute;z-index:6;width:46px;height:14px;translate:-50% 0;display:flex;gap:2px;padding:2px 2px 2px 16px;border-radius:3px;
+  box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.8);background:rgba(5,20,48,.92);opacity:0;transition:opacity .4s,box-shadow .3s}
+.intro2 .i2-batt.on{opacity:1}
+.intro2 .i2-batt::after{content:'';position:absolute;left:100%;top:4px;width:3px;height:6px;border-radius:0 2px 2px 0;background:rgba(95,216,255,.8)}
+.intro2 .i2-batt svg{position:absolute;left:3px;top:1.5px;width:11px;height:11px;fill:#ffd65a}
+.intro2 .i2-batt i{flex:1;border-radius:2px;background:rgba(255,255,255,.1);transition:background .2s,box-shadow .2s}
+.intro2 .i2-batt i.on{background:linear-gradient(180deg,#2ad4ea,#0fa8ce);box-shadow:0 0 6px rgba(40,200,240,.8)}
+.intro2 .i2-batt.full i.on{background:linear-gradient(180deg,#ffd819,#ff8d01);box-shadow:0 0 8px rgba(255,180,50,.9)}
+.intro2 .i2-batt.full{box-shadow:inset 0 0 0 1.5px rgba(255,214,90,.95),0 0 14px rgba(255,190,60,.6)}
+.intro2 .i2-batt.pop{animation:i2bPop .4s cubic-bezier(.2,.9,.3,1.5)}
+@keyframes i2bPop{40%{scale:1.18}}
+.intro2 .i2-batt.spent{box-shadow:inset 0 0 0 1.5px rgba(255,120,90,.8)}
+body.rm .intro2 .i2-batt.pop{animation:none}
+/* the class is there behind the title, dimmed */
+html body .intro2.f-on.f-dim .mapv.i2field{opacity:.3!important}
+</style>
+<style>
+/* ===== Fable: small moments made bigger (2026-11-23) =====
+   - "Strike ready" was a 25 px tag beside the meter. It is larger now, and the whole screen's edge flashes gold with
+     it, so the third right answer lands as the set's high point without covering the question.
+   - The end card used to draw its empty panel half a second before its content; the panel now arrives with its
+     first line.
+   - The Shield and Strike keys lift slightly under the pointer, and the answer tiles too, so the things you can press
+     answer back before you press them */
+html body .game .chtag{font-size:32px!important;left:118px!important;top:100px!important}
+#mon.fgold .face{animation:fgold .9s ease-out}
+@keyframes fgold{0%{box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.5),inset 0 0 60px rgba(40,140,255,.12),0 0 0 7px #0d1a3c,0 0 0 8.5px rgba(120,205,255,.38),0 22px 44px rgba(0,0,0,.55)}
+  18%{box-shadow:inset 0 0 0 3px rgba(255,214,90,.95),inset 0 0 90px rgba(255,180,60,.35),0 0 0 7px #0d1a3c,0 0 0 8.5px rgba(255,214,90,.8),0 0 60px rgba(255,190,60,.5),0 22px 44px rgba(0,0,0,.55)}
+  100%{box-shadow:inset 0 0 0 1.5px rgba(95,216,255,.5),inset 0 0 60px rgba(40,140,255,.12),0 0 0 7px #0d1a3c,0 0 0 8.5px rgba(120,205,255,.38),0 22px 44px rgba(0,0,0,.55)}}
+.story .fin{animation:finPanel .5s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes finPanel{from{opacity:0;transform:scale(.94)}}
+html body .game.cq .ans{transition:transform .16s cubic-bezier(.2,.9,.3,1.3),filter .16s,box-shadow .16s}
+html body .game.cq .ans:hover:not([aria-disabled=true]){transform:translateY(-3px)}
+#ck .ck-btn{transition:transform .16s cubic-bezier(.2,.9,.3,1.3),filter .16s}
+#ck .ck-btn:hover{transform:translateY(-3px);filter:brightness(1.08)}
+@media (prefers-reduced-motion: reduce){#mon.fgold .face,.story .fin{animation:none}html body .game.cq .ans,#ck .ck-btn{transition:none}}
+</style>
+<script>
+(() => {
+  const mon = document.getElementById('mon');
+  const watch = () => { const h = document.getElementById('st2hud'); if (!h) return setTimeout(watch, 300);
+    new MutationObserver(() => { if (h.classList.contains('charged') && mon && !mon.classList.contains('fgold')) { mon.classList.add('fgold'); setTimeout(() => mon.classList.remove('fgold'), 950); } }).observe(h, { attributes: true, attributeFilter: ['class'] }); };
+  /* retired 2026-11-24: the gold edge is now part of the Strike ready beat (block 70), as an opacity-only layer */
+  /* a new question lands with a chirp; the answer tiles tick under the pointer */
+  let lastQ = -1, lastBoot = 0;
+  new MutationObserver(() => { if (document.getElementById('fmonfx')?.classList.contains('fboot')) lastBoot = performance.now(); }).observe(document.getElementById('fmonfx') || document.body, { attributes: true, attributeFilter: ['class'] });
+  setInterval(() => { if (!S || S.phase !== 'question' || S.briefing || S.q === lastQ) return; const first = lastQ < 0; lastQ = S.q; if (first || S.rq === 0 || performance.now() - lastBoot < 900) return; window.FSND?.play('rx'); }, 100);
+  document.getElementById('answers')?.addEventListener('pointerover', e => { const a = e.target.closest('.ans'); if (a && a.getAttribute('aria-disabled') !== 'true' && !S.answered) window.FSND?.play('hover'); });
+})();
+</script>
+<style>
+/* ===== Fable: calm keys, a glass screen, one line of rank (2026-11-24) =====
+   The designer, on the turn keys: their states look jarring and the text is not aligned. On the screen: keep it very
+   soft and glass-like, centre it, and lose the double border. On the rank board: drop "280 to catch Fatima".
+
+   The keys. Each state used to be a different drawing swapped in with no transition: Hover was a paler, washed-out
+   slab and Pressed a darker one without its side wall, with the label dropping 9px to follow it. So every pointer
+   move flashed and every press jumped. Now the Default drawing is the only one; Hover lifts the key 4px and adds a
+   soft glow in its own colour, Pressed sets it down 3px and dims it a touch, all eased. The label rides the key,
+   so it never moves against the plate.
+   The labels were tilted (a perspective tilt plus half a degree of roll) and sat 18px below the middle of the plate.
+   They are flat now, centred top to bottom on the plate's face, and start the same distance after each icon. The
+   Strike key's charge pips sit in a row the same height as the Shield key's line, so both titles share a baseline */
+html body.st2.st2.st2 .game #ck.ck #ck-shield,html body.st2.st2.st2 .game #ck.ck #ck-strike,
+html body.st2.st2.st2 .game #ck.ck #ck-shield:hover,html body.st2.st2.st2 .game #ck.ck #ck-strike:hover,
+html body.st2.st2.st2 .game #ck.ck #ck-shield:focus-visible,html body.st2.st2.st2 .game #ck.ck #ck-strike:focus-visible,
+html body.st2.st2.st2 .game #ck.ck #ck-shield:active,html body.st2.st2.st2 .game #ck.ck #ck-strike:active,
+html body.st2.st2.st2 .game #ck.ck.go-shield #ck-shield,html body.st2.st2.st2 .game #ck.ck.go-strike #ck-strike{
+  transform:translateY(0) scale(1)!important;
+  filter:brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0)) drop-shadow(0 8px 14px rgba(0,0,10,.35))!important;
+  transition:transform .26s cubic-bezier(.2,.8,.3,1),filter .26s ease!important}
+html body.st2.st2.st2 .game #ck.ck #ck-shield,html body.st2.st2.st2 .game #ck.ck #ck-shield:hover,html body.st2.st2.st2 .game #ck.ck #ck-shield:focus-visible,
+html body.st2.st2.st2 .game #ck.ck #ck-shield:active,html body.st2.st2.st2 .game #ck.ck.go-shield #ck-shield{background-image:url(assets/spacetime/btn-shield-default.svg)!important}
+html body.st2.st2.st2 .game #ck.ck #ck-strike,html body.st2.st2.st2 .game #ck.ck #ck-strike:hover,html body.st2.st2.st2 .game #ck.ck #ck-strike:focus-visible,
+html body.st2.st2.st2 .game #ck.ck #ck-strike:active,html body.st2.st2.st2 .game #ck.ck.go-strike #ck-strike{background-image:url(assets/spacetime/btn-strike-default.svg)!important}
+/* hover: up, and a glow in the key's own colour */
+html body.st2.st2.st2 .game #ck.ck #ck-shield:hover,html body.st2.st2.st2 .game #ck.ck #ck-shield:focus-visible{transform:translateY(-4px) scale(1)!important;
+  filter:brightness(1.06) drop-shadow(0 0 16px rgba(110,215,255,.5)) drop-shadow(0 14px 18px rgba(0,0,10,.35))!important}
+html body.st2.st2.st2 .game #ck.ck #ck-strike:hover,html body.st2.st2.st2 .game #ck.ck #ck-strike:focus-visible{transform:translateY(-4px) scale(1)!important;
+  filter:brightness(1.06) drop-shadow(0 0 16px rgba(255,190,110,.5)) drop-shadow(0 14px 18px rgba(0,0,10,.35))!important}
+/* pressed, and held while the choice plays out: set down on the dash */
+html body.st2.st2.st2 .game #ck.ck #ck-shield:active,html body.st2.st2.st2 .game #ck.ck.go-shield #ck-shield,
+html body.st2.st2.st2 .game #ck.ck #ck-strike:active,html body.st2.st2.st2 .game #ck.ck.go-strike #ck-strike{transform:translateY(3px) scale(.985)!important;
+  filter:brightness(.94) drop-shadow(0 0 0 rgba(0,0,0,0)) drop-shadow(0 4px 8px rgba(0,0,10,.35))!important;transition:transform .09s ease-out,filter .09s ease-out!important}
+/* no charge: the colour drains, the key still moves the same way */
+html body.st2.st2.st2 .game #ck.ck #ck-strike.none{filter:saturate(.35) brightness(.72) drop-shadow(0 0 0 rgba(0,0,0,0)) drop-shadow(0 8px 14px rgba(0,0,10,.35))!important}
+/* the label: flat, centred on the plate's face (y 16 to 109 of the 153px key), the same gap after each icon */
+html body.st2.st2.st2 .game #ck.ck .cb-t,
+html body.st2.st2.st2 .game #ck.ck #ck-shield:active .cb-t,html body.st2.st2.st2 .game #ck.ck.go-shield #ck-shield .cb-t,
+html body.st2.st2.st2 .game #ck.ck #ck-strike:active .cb-t,html body.st2.st2.st2 .game #ck.ck.go-strike #ck-strike .cb-t{
+  position:absolute!important;top:16px!important;height:93px!important;bottom:auto!important;right:34px!important;margin:0!important;padding:0!important;
+  display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;gap:5px!important;
+  transform:none!important;transition:none!important}
+html body.st2.st2.st2 .game #ck.ck #ck-shield .cb-t{left:138px!important}
+html body.st2.st2.st2 .game #ck.ck #ck-strike .cb-t{left:130px!important}
+html body.st2.st2.st2 .game #ck.ck .cb-t b{margin:0!important;padding:0!important;line-height:30px!important;height:30px!important}
+html body.st2.st2.st2 .game #ck.ck .cb-t small{margin:0!important;padding:0!important;line-height:16px!important;height:16px!important}
+html body.st2.st2.st2 .game #ck.ck #ck-strike .cb-t .cpip{height:16px!important;margin:0!important;align-items:center!important}
+@media (prefers-reduced-motion: reduce){html body.st2.st2.st2 .game #ck.ck .ck-btn{transition:none!important}}
+body.rm .game #ck.ck .ck-btn{transition:none!important}
+
+/* The screen. It had three rings (a cyan line inside, a dark 7px band, a pale line outside) and an opaque face with
+   scanlines. Now it is one soft pane of glass: a translucent face with the cockpit blurred behind it, one hairline
+   edge, a faint sheen across the top and a soft shadow. And it is centred on what it holds: the same space above the
+   header as below the answers, and the two corner readouts the same distance in from each side */
+#mon{top:6px!important;height:565px!important}
+#fmonfx{top:6px!important;height:565px!important;border-radius:22px!important}
+#mon .face{border-radius:22px!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.035) 26%,rgba(255,255,255,.015) 70%,rgba(255,255,255,.05)),rgba(12,26,62,.74)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.25);backdrop-filter:blur(24px) saturate(1.25);
+  box-shadow:inset 0 0 0 1px rgba(200,230,255,.24),inset 0 1px 0 rgba(255,255,255,.28),0 24px 60px rgba(0,4,20,.45)!important}
+#mon .face::after{background:linear-gradient(115deg,rgba(255,255,255,.08),rgba(255,255,255,0) 30%,rgba(255,255,255,0) 72%,rgba(255,255,255,.04))!important}
+#mon .face::before{left:28px!important;right:28px!important;background:linear-gradient(90deg,transparent,rgba(200,230,255,.16) 15%,rgba(200,230,255,.16) 85%,transparent)!important}
+/* the gold flash at "Strike ready" follows the single edge */
+@keyframes fgold{0%{box-shadow:inset 0 0 0 1px rgba(200,230,255,.24),inset 0 1px 0 rgba(255,255,255,.28),0 24px 60px rgba(0,4,20,.45)}
+  18%{box-shadow:inset 0 0 0 2px rgba(255,214,90,.9),inset 0 0 80px rgba(255,180,60,.25),0 0 50px rgba(255,190,60,.45),0 24px 60px rgba(0,4,20,.45)}
+  100%{box-shadow:inset 0 0 0 1px rgba(200,230,255,.24),inset 0 1px 0 rgba(255,255,255,.28),0 24px 60px rgba(0,4,20,.45)}}
+/* the "Strike charge · Each right answer powers up your Strike" label beside the meter is off: the designer asked for
+   it to go. The meter, its bolt and its fill stay */
+#mon .chg{display:none!important}
+/* the rank board, the same 22px in from the right as the charge is from the left */
+html body.st2.st2 .game.game.game #mypos{translate:-100px var(--mony)!important}
+/* one line of rank: "280 to catch Fatima" read as a sum to do, not a fact, and the "passed" flash shared its line */
+html body .game #mypos .chase{display:none!important}
+html body.st2 .game #mypos,html body.st2 .game:not(.wide) #mypos{height:50px!important;align-items:center!important;justify-content:center!important}
+</style>
+<style>
+/* ===== Fable: the aim zooms in, the plus grid is back, Strike ready is one smooth beat (2026-11-24) =====
+   The designer, on the targeting screen: the cockpit takes a lot of the screen, so zoom in during the transition;
+   put the plus grid over the targeting field. On the meter filling: the Strike ready animation is not smooth at all.
+   And: no sound button on the intro.
+
+   1. The aim zooms in. Picking Strike used to shrink the field to 90% so it sat inside the cockpit window, with the
+      frame and the dash taking about a third of the screen. Now the camera pushes in instead: the cockpit art scales
+      up 35% about a point above the middle, so its struts slide out past the edges and the dash drops to a strip at
+      the bottom, and the field stays at full size. It eases in over 0.6 s as the aim opens and back out when the turn
+      ends. The rest of the turn (choosing Shield or Strike) keeps the cockpit still, as decided on 2026-11-23.
+      Reduced motion skips the zoom, as it skipped the old shrink. */
+html body.st2.st2.st2 .game.game.game.game.pitaim .st2pit.st2pit.st2pit{transform:scale(1.35)!important;transform-origin:50% 34%!important;
+  transition:transform .6s cubic-bezier(.3,.7,.2,1)!important}
+html body.st2.st2.st2 .game.game.game.game .st2pit.st2pit.st2pit{transform-origin:50% 34%!important;transition:transform .55s cubic-bezier(.4,0,.2,1)!important}
+html body.st2 .game.pitaim .mapv .wrap{scale:1!important}
+/* 2. the plus grid, over the field while you aim: a soft star of light at every crossing, under the ships */
+html body.st2.st2 .game .mapv.aiming .plus{display:block!important;opacity:.5!important;z-index:0!important;transition:opacity .4s ease!important}
+html body.st2.st2 .game .mapv:not(.aiming) .plus{display:none!important}
+
+/* 3. Strike ready. What was on screen: the bar started filling the moment you clicked, the whole meter flared and the
+      tag popped 100 ms later (before the bar was full), the battery popped again when the bolt landed at 600 ms, and
+      the screen's edge flash repainted the whole glass every frame. Four scale animations on one small group, out of
+      step. Now one thing owns the meter and the beat runs in order:
+        the bolt lands → the battery fills (0.32 s) and turns gold → as it reaches full: the bolt badge pops once, a
+        gold ring leaves it, a sheen crosses the battery, "STRIKE READY" slides in beside it, and the screen's edge
+        glows gold, all at the same moment, with the chime.
+      Everything is transform or opacity on small layers, so nothing repaints the glass. */
+#st2hud .batt .bf,#st2hud .batt.pop,#st2hud.charged,#st2hud.charged .bd,#st2hud .chsweep,.chtag,.chspark,html body.st2 .game .chrim,.rbring{animation:none!important}
+#st2hud .batt .bf,#st2hud .chsweep,.chtag,.chspark,html body.st2 .game .chrim,.rbring{display:none!important}
+#mon.fgold .face{animation:none!important}
+#st2hud .batt.lv3{animation:none!important}
+#st2hud .batt .ff{position:absolute;inset:0;border-radius:5px;transform-origin:0 50%;transform:scaleX(var(--f,0));z-index:1;
+  transition:transform .32s cubic-bezier(.25,.8,.3,1);will-change:transform}
+#st2hud .batt .ff i{position:absolute;inset:0;border-radius:5px}
+#st2hud .batt .ff .c{background:linear-gradient(180deg,#2ad4ea,#0fa8ce);box-shadow:0 0 12px rgba(40,200,240,.5)}
+#st2hud .batt .ff .g{background:linear-gradient(180deg,#ffe36b,#ff9d0a);opacity:0;transition:opacity .25s ease}
+#st2hud .batt.fullgold .ff .g{opacity:1}
+#st2hud .batt.fullgold{box-shadow:inset 0 0 0 1.2px rgba(255,214,110,.9),0 0 14px rgba(255,180,60,.45)!important;transition:box-shadow .3s}
+/* the sheen that crosses it once */
+#st2hud .batt .sh{position:absolute;top:0;bottom:0;left:0;width:40px;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent)}
+#st2hud .batt.flare .sh{animation:fsheen .55s cubic-bezier(.4,0,.3,1)}
+@keyframes fsheen{0%{opacity:1;transform:translateX(-40px)}100%{opacity:1;transform:translateX(170px)}}
+/* a small nudge when one cell's worth lands (not the last) */
+#st2hud .batt.nudge{animation:fnudge .3s cubic-bezier(.2,.9,.3,1.4)!important}
+@keyframes fnudge{40%{transform:scale(1.05)}}
+/* the bolt badge pops once, and a gold ring leaves it */
+#st2hud .bd.fpop{animation:fbdpop .45s cubic-bezier(.2,1.2,.3,1)!important}
+@keyframes fbdpop{35%{transform:scale(1.18)}100%{transform:scale(1)}}
+#st2hud .fring{position:absolute;left:0;top:0;width:54px;height:54px;border-radius:50%;pointer-events:none;z-index:5;
+  box-shadow:0 0 0 2.5px rgba(255,214,90,.95),0 0 18px rgba(255,190,60,.7);opacity:0;will-change:transform,opacity}
+#st2hud .fring.go{animation:fring .7s cubic-bezier(.2,.8,.3,1)}
+@keyframes fring{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(2.4)}}
+/* the words, beside the battery, where the label used to be */
+#st2hud .fready{position:absolute;left:226px;top:50%;margin-top:-14px;height:28px;display:flex;align-items:center;gap:8px;pointer-events:none;z-index:5;white-space:nowrap;
+  font:900 italic 22px/1 'Exo 2',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#ffe9a8;
+  text-shadow:0 0 12px rgba(255,180,60,.75),0 2px 0 rgba(110,50,0,.6);opacity:0;will-change:transform,opacity}
+#st2hud .fready.go{animation:fready 1.5s cubic-bezier(.2,.9,.3,1) forwards}
+@keyframes fready{0%{opacity:0;transform:translateX(-14px)}14%{opacity:1;transform:translateX(0)}78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(6px)}}
+/* the screen's edge: a gold rim layer that only fades, so the glass under it is never repainted */
+#fmonfx .fgoldrim{position:absolute;inset:0;border-radius:22px;opacity:0;pointer-events:none;
+  box-shadow:inset 0 0 0 2px rgba(255,214,90,.85),inset 0 0 70px rgba(255,180,60,.22)}
+#fmonfx .fgoldrim.go{animation:fgoldrim .9s ease-out}
+@keyframes fgoldrim{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){#st2hud .batt .ff{transition:none}#st2hud .batt.flare .sh,#st2hud .bd.fpop,#st2hud .fring.go,#st2hud .batt.nudge{animation:none!important}
+  #st2hud .fready.go{animation:freadyRM 1.5s linear forwards}@keyframes freadyRM{0%,100%{opacity:0}10%,80%{opacity:1}}}
+body.rm #st2hud .batt .ff{transition:none}
+body.rm #st2hud .batt.flare .sh,body.rm #st2hud .bd.fpop,body.rm #st2hud .fring.go,body.rm #st2hud .batt.nudge{animation:none!important}
+
+/* 4. no sound button on the intro (or the short start on Play again); it fades in with the first question */
+.game.briefing .fsnd,.game:has(.intro2) .fsnd{opacity:0!important;pointer-events:none!important;transition:none!important}
+.fsnd{transition:transform .18s cubic-bezier(.2,.9,.3,1.4),box-shadow .2s,opacity .4s ease .3s!important}
+</style>
+<script>
+(() => {
+  const hud = () => document.getElementById('st2hud');
+  /* the battery's level follows the cells that have landed (the bolt's arrival), not the answer click */
+  const lit = () => document.querySelectorAll('#st2hud .fill i.on:not(.pend)').length;
+  const lvl = n => { try { const m = hitOf(ROUND) || 500; return Math.max(0, Math.min(1, hitOf(Math.min(n, ROUND)) / m)); } catch (e) { return 0; } };
+  let last = -1, tFlare = 0;
+  function build() {
+    const b = document.querySelector('#st2hud .batt'); if (!b || b.querySelector('.ff')) return b;
+    const f = document.createElement('i'); f.className = 'ff'; f.innerHTML = '<i class="c"></i><i class="g"></i>'; b.prepend(f);
+    const s = document.createElement('i'); s.className = 'sh'; b.appendChild(s);
+    const h = hud(); if (h && !h.querySelector('.fring')) { const r = document.createElement('i'); r.className = 'fring'; h.appendChild(r);
+      const t = document.createElement('span'); t.className = 'fready'; t.setAttribute('aria-hidden', 'true'); t.textContent = 'Strike ready'; h.appendChild(t); }
+    const fx = document.getElementById('fmonfx'); if (fx && !fx.querySelector('.fgoldrim')) { const g = document.createElement('i'); g.className = 'fgoldrim'; fx.appendChild(g); }
+    return b;
+  }
+  const re = (el, c, ms) => { if (!el) return; el.classList.remove(c); void el.offsetWidth; el.classList.add(c); if (ms) setTimeout(() => el.classList.remove(c), ms); };
+  function flare(b) {
+    const h = hud(); if (!h) return;
+    re(b, 'flare', 600); re(h.querySelector('.bd'), 'fpop', 480); re(h.querySelector('.fring'), 'go', 720);
+    re(h.querySelector('.fready'), 'go', 1550); re(document.querySelector('#fmonfx .fgoldrim'), 'go', 950);
+    window.FSND?.play('coin', { fable: true });
+  }
+  setInterval(() => {
+    if (typeof S === 'undefined' || !S) return;
+    const b = build(); if (!b) return;
+    const n = lit();
+    if (n === last) return;
+    const up = n > last && last >= 0;
+    last = n;
+    b.style.setProperty('--f', lvl(n).toFixed(3));
+    const full = n >= ROUND && n > 0;
+    clearTimeout(tFlare);
+    if (!full) { b.classList.remove('fullgold'); if (up && !S.briefing) re(b, 'nudge', 320); return; }
+    /* gold as it fills, and the beat when it gets there */
+    setTimeout(() => b.classList.add('fullgold'), P.rm ? 0 : 120);
+    if (up && S.phase === 'question' && !S.briefing) tFlare = setTimeout(() => flare(b), P.rm ? 0 : 320);
+  }, 40);
+  /* the chime belongs to the beat: the old flare's chime, which went off as the bar started, is dropped */
+  const hook = () => { const X = window.SFX; if (!X?.__synth) return setTimeout(hook, 60); if (X.__fready) return; X.__fready = true;
+    const _s = X.__synth; X.__synth = (k, o) => (k === 'coin' && !(o && o.fable) && !S?.briefing ? null : _s(k, o)); };
+  hook();
+})();
+</script>
+<style>
+/* ===== Fable: the STRIKE! card moves from the intro to the triple hit (2026-11-24) =====
+   The designer: take the red full-page strike out of the intro and play it after a kid does something intense, like
+   a triple hit. (The title was set in Stormfaze here for an hour; the fonts are in the next block now.) */
+/* The STRIKE! card, on a triple hit. It used to fill the screen in the intro's strike beat; it is off the intro
+      now and plays in the game when one strike takes points off three or more ships, which is rare (at full charge,
+      aiming at a ship catches three or more for about one ship in ten). The card failed after strikes once before
+      (2026-11-20) because it covered the ships at the moment you needed to see who you hit. So it waits: the blast,
+      the knock-back and the damage numbers play on the field first, and the card comes 0.7 s later, holds for about a
+      second, and clears with the "Triple hit" banner and the shrunken orbits still on screen behind it.
+      It is the same card (.islam): the burst, the shake, the flash. The word reads "Triple hit!" (or "Mega hit!" for
+      four or more), sized to fit, and the line under it says how many orbits shrink. It sits above the cockpit and the
+      banner, below the intro. */
+html body .game .islam.fbig{z-index:90}
+html body .game .islam.fbig .sl-word b{font-size:min(9.4vw,128px)}
+html body .game .islam.fbig .sl-word svg{width:min(9vw,124px);height:min(9vw,124px)}
+html body .game .islam.fbig .sl-sub{top:calc(50% + min(7.4vw,100px))}
+/* cost: on a Chromebook the second after a big hit is already the heaviest in the game, and the card on top of a live
+   field ran at about two-thirds the frame rate (4x CPU throttle). So while the card fully covers the screen, nothing
+   under it is painted; the scanlines lose their screen blend, the bolt its blurred glow, and half the speed lines go */
+html body .game.fslamcover > :not(.islam):not(.fsnd){visibility:hidden!important}
+html body .game .islam.fbig .sl-scan{mix-blend-mode:normal;opacity:.6}
+html body .game .islam.fbig .sl-word svg{filter:none}
+</style>
+<script>
+(() => {
+  function big(n) {
+    if (typeof S === 'undefined' || S.phase !== 'sky' || S.briefing) return;
+    const el = window.__islam?.(G); if (!el) return;
+    el.classList.add('fbig');
+    const w = el.querySelector('.sl-word b'), s = el.querySelector('.sl-sub');
+    if (w) w.textContent = n >= 4 ? 'Mega hit!' : 'Triple hit!';
+    if (s) s.textContent = `${n} orbits shrink`;
+    el.querySelectorAll('.sl-burst i').forEach((l, i) => { if (i % 2) l.remove(); });
+    window.FSND?.play('bighit');
+    /* the card is fully in after 0.16 s and starts to clear at 0.96 s (1.1 s in reduced motion) */
+    const hold = P.rm ? 1100 : 960;
+    setTimeout(() => G.classList.add('fslamcover'), 200);
+    setTimeout(() => G.classList.remove('fslamcover'), hold - 30);
+  }
+  /* the blast calls MBP.result the moment it resolves, with the number of ships it took points off */
+  const hook = () => { const B = window.MBP; if (!B?.result || !B.__ret) return setTimeout(hook, 300); if (B.__big) return; B.__big = true;
+    const _r = B.result; B.result = function (hits) { const r = _r.apply(this, arguments);
+      try { if (hits >= 3 && !S.briefing && S.phase === 'sky') setTimeout(() => big(hits), P.rm ? 300 : 700); } catch (e) { console.warn(e); }
+      return r; }; };
+  hook();
+})();
+</script>
+<style>
+/* ===== Fable: Stormfaze for the title and the big text (2026-11-24) =====
+   The designer, over one afternoon: Stormfaze for the title; then Jiki Tourai for titles and big text with Anokha for
+   everything else; Anokha taken back out as hard to read; the title back to Stormfaze as the more space-like face;
+   and finally Jiki Tourai removed, with Stormfaze on all the big text. Everything else stays in its original faces.
+   Stormfaze is by Ray Larabie, released CC0 (no rights reserved), so it can ship. It has one weight and no italic,
+   so the browser is told not to fake either. It has the minus sign; only the arrows come from Exo 2. */
+@font-face{font-family:'Stormfaze';src:url(assets/fable/fonts/Stormfaze.otf) format('opentype');font-weight:400;font-style:normal;font-display:block}
+
+/* Stormfaze on the title and the big text: the name, the intro's lines and its numbers, the turn keys' names,
+   "Strike ready", the damage numbers, the hit banner, the triple-hit card and the end card's rank. An older rule forces
+   one family on every element in the game with !important, and some elements force their own by id, so these rules
+   are heavy enough to beat both */
+html body.st2.st2.st2.st2 #game#game .intro2 .i2-title h1,
+html body.st2.st2.st2.st2 #game#game .intro2 .i2-line,html body.st2.st2.st2.st2 #game#game .intro2 .i2-line em,
+html body.st2.st2.st2.st2 #game#game .intro2 .i2-plus,html body.st2.st2.st2.st2 #game#game .intro2 .i2-word,
+html body.st2.st2.st2.st2 #game#game .mb-dmg.big,
+html body.st2.st2.st2.st2 #game#game #ck .cb-t b,
+html body.st2.st2.st2.st2 #game#game #st2hud .fready,
+html body.st2.st2.st2.st2 #game#game .celeb .k,html body.st2.st2.st2.st2 #game#game .celeb .gain,
+html body.st2.st2.st2.st2 #game#game .islam .sl-word b,html body.st2.st2.st2.st2 #game#game .islam .sl-sub,
+html body.st2.st2.st2.st2 #game#game #st-title{
+  font-family:'Stormfaze','Exo 2',sans-serif!important;font-weight:400!important;font-style:normal!important;font-synthesis:none}
+/* the name, as the title it is: large and lightly spaced */
+html body.st2.st2.st2.st2 #game#game .intro2 .i2-title h1{font-size:84px!important;line-height:1!important;letter-spacing:.06em!important;color:#fff;
+  text-shadow:0 0 28px rgba(110,200,255,.55),0 4px 0 rgba(20,40,110,.6)}
+/* the intro's lines are display text: a little smaller so the longest still sits comfortably on one line */
+html body.st2.st2.st2.st2 #game#game .intro2 .i2-line{font-size:32px!important;letter-spacing:.02em}
+</style>
+<script>
+(() => {
+  /* the title is on screen the moment the page loads: fetch the face now, so the first frame already has it */
+  try { document.fonts?.load('84px Stormfaze'); } catch (e) {}
+})();
+</script>
+<!-- FABLE END -->
 </body>
 
 
