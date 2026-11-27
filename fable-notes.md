@@ -358,3 +358,80 @@ your orbit but never said what charges a strike.
 Checked: tag counts 180/180 and 106/106, every inline script passes `node --check`, the intro at 1366×657 and at
 1640×1154 with no overlap, and whole games in normal and reduced motion with Play again, no page errors. Frames 34 to
 37 in `assets/fable/screenshots-2026-11-24/`.
+
+## 2026-11-25: one continuous meter, no capsule, Shield zooms once
+
+The designer: the strike meter is built for 3 answers, but a set may be 4 or 5 questions, so make it a meter that
+fills rather than 3 segments. After picking Shield the animation lags and glitches. After the questions, a battery
+cracks in the centre; remove it.
+
+**The meter.** It was already one bar, but two tick marks cut it at the strike strengths (20% and 60%) and it jumped
+to them. Now it has no marks and fills by the share of the set you got right: thirds in a set of 3, fifths in a set
+of 5. It glides to each new level (0.6 s), with a bright leading edge and a slow current of light through the charge,
+and still turns gold with the Strike ready beat when it is full. The Strike key's three dashes are one small bar
+filled the same way, and the intro's battery is one fill too. What the fill shows changed: it was the strike's
+strength (1 right = 20%), it is now how much of the set you got right (1 of 3 = a third). The strengths themselves,
+and every rule, are unchanged.
+
+**No capsule.** The gold battery that dropped into the middle of the battlefield as your turn opened, cracked in two
+and threw the Shield and Strike cards into their keys (the base game's "loot drop") is gone. The keys rise onto the
+dash a beat apart, with the turn's sound, and work the moment they show.
+
+**Shield.** The glitch was in the base game too: Shield zoomed in on your dome, then zoomed back out to the whole
+field with everyone lit again, then the way back zoomed in on your ship a second time before the screen came down.
+Now the zoom stays on your dome and the way back carries on from it, a smaller push-in, with the others still
+dimmed. Two small edits in place (the Shield zoom and the way back's camera), each marked with a dated comment.
+Shield to the next question is 3.9 s (was 4.7 s). Frame times without screenshots, 5.5 s after the click: 1 slow
+frame at normal speed, 5 at 4× CPU throttle, the same as the original (2 and 3). Earlier stutter readings came
+from the screenshot capture itself.
+
+Checked: tag counts 181/181 and 107/107, every inline script passes `node --check`, whole games at 1366×657 in
+normal and reduced motion with Play again and no page errors, the intro with no overlap, and a set of 5 forced from
+the console (the meter read 0.2, 0.4, 0.4, 0.6, 0.6 for right, right, wrong, right, wrong). Frames in
+`assets/fable/screenshots-2026-11-25/`.
+
+## 2026-11-26: the teacher view, side by side
+
+The designer: fix the teacher side. The leaderboard on the right and the spaceships on the left, and if either is
+hidden, the other expands to fit.
+
+It was two tabs, Battlefield and Leaderboard, one at a time. Now both are on screen together: the battlefield on the
+left, the leaderboard in a column on the right (a third of the width, 360 to 560 px). The two buttons in the top bar
+that were tabs now show and hide their panel, under a small "Show" label; a lit button is showing. Hiding one gives
+the whole width to the other, in the full layouts it had as a tab (the leaderboard's big podium and two columns; the
+battlefield at full width). One panel always stays: the last lit button is disabled, with "One panel always stays
+on" as its tooltip. The choice is remembered in this browser (`fable-tv-panels`). Shuffle shows only while the
+battlefield does.
+
+Fitting both into 1366×657:
+- The narrow leaderboard is a small podium over one column of everyone else: rank, face, name, a thin points bar
+  and the points, with the up/down move. The strikes-landed and times-struck counts are left to the full leaderboard.
+  All 21 players fit without scrolling at 1366×657 (rows about 22 px) and at 1920×1080 (about 40 px).
+- The narrower battlefield uses a little more of its width (93% instead of 88%), and its name tags are smaller,
+  with the rank chip only on the top three, since the leaderboard beside it has every rank. Without this, tags of
+  neighbouring ships overlapped.
+- The strike glow is redrawn when the field changes width.
+
+All in place in the teacher view block, each change marked with a dated comment. Checked: tag counts 181/181 and
+107/107, every inline script passes `node --check`, the view at 1366×657 and 1920×1080 in all three states, the last
+panel refusing to hide, the choice surviving a reload, Escape back to the student view, and a whole student game
+with Play again, no page errors. Frames in `assets/fable/screenshots-2026-11-26/`.
+
+**No tabs (later the same day).** The designer: remove the tab feature, and keep hiding from the panel itself. The
+Battlefield and Leaderboard buttons are gone from the top bar (it is the title and status on the left, Shuffle and
+Student view on the right). Each panel has a small "Hide" in its top-left corner, with an arrow toward the edge it
+goes to. A hidden panel leaves a slim tab at that edge, the battlefield's on the left and the leaderboard's on the
+right, with its icon and name running down it; clicking it brings the panel back. The panel left on its own has no
+Hide, so one always stays. Checked again in all three states at 1366×657 and 1920×1080, with a reload and Escape:
+no page errors. The frames in `assets/fable/screenshots-2026-11-26/` are replaced with this version.
+
+## 2026-11-27: the shield step is off the intro
+
+The designer: remove the "Or shield to block a strike" part from the intro. The step (a dome closing over your
+ship, a classmate's beam turned away, "BLOCKED") is gone, so the strike step leads straight into "Your first
+question is coming". The intro is five steps after the title (was six) and about 3.5 s shorter. Shield is still in
+the game: its key on your turn says "Blocks the next strike", and the shield sound and dome are unchanged there.
+One edit in place in the intro block, marked with a dated comment.
+
+Checked: every inline script passes `node --check`, the intro at 1366×657 with no overlap, and a whole game with Play
+again, no page errors. Frames in `assets/fable/screenshots-2026-11-27/`.

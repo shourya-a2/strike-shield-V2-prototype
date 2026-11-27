@@ -10582,12 +10582,16 @@ body.st2 .game.wide .critters{opacity:0;transition:opacity .4s}
     if (!G.querySelector('.shvig')) { const v = document.createElement('i'); v.className = 'shvig'; G.appendChild(v); }
     M.el.classList.add('shfocus'); G.classList.add('shfocus');
     const T = 480, LAND = T + 560;
-    hold = Date.now() + T + 1500 + 700;
+    /* Fable (2026-11-25): the zoom no longer comes back out before the way back zooms in again (in, out, in read as a
+       glitch). It stays on your dome, the way back carries on from it, and it is put back once the questions are up */
+    hold = Date.now() + T + 1500 + 200;
+    M.__shz = fa;
+    const tidy = setInterval(() => { if (S.phase === 'sky') return; clearInterval(tidy);
+      setTimeout(() => { M.el.classList.remove('shfocus'); G.classList.remove('shfocus'); fa.cancel(); M.wrap.style.transformOrigin = ''; if (M.__shz === fa) M.__shz = null; }, 700); }, 120);
     later(() => _sfp.call(this, type), T);
     /* two ripples as the dome closes */
     [0, 220].forEach(d => later(() => { const r = (M.cr?.get('Maya') || 40) * 2.5, e = document.createElement('i'); e.className = 'shrip'; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.setProperty('--r', r + 'px'); M.wrap.appendChild(e);
       e.animate([{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).onfinish = () => e.remove(); }, LAND + d));
-    later(() => { M.el.classList.remove('shfocus'); G.classList.remove('shfocus'); fa.reverse(); fa.onfinish = () => { fa.cancel(); M.wrap.style.transformOrigin = ''; }; }, T + 1500 + 120);
   };
   /* the question waits until the zoom has come back out */
   const _rq = window.riseQuestion;
@@ -10640,7 +10644,7 @@ body.st2 .game.wide .critters{opacity:0;transition:opacity .4s}
 #tv .tv-tabs button{height:40px;padding:0 26px;border:0;clip-path:var(--par);background:var(--n0);color:var(--sub);font:800 15px 'Exo 2',sans-serif;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;gap:8px}
 #tv .tv-tabs button svg{width:17px;height:17px}
 #tv .tv-tabs button[aria-selected="true"]{background:linear-gradient(180deg,#5b82ff,#3f6bff);color:#fff;text-shadow:0 1px 0 rgba(0,0,40,.4)}
-#tv .tv-tabs button:not([aria-selected="true"]):hover{color:#fff;background:var(--n1)}
+#tv .tv-tabs button[aria-pressed="true"]:not([aria-disabled="true"]):hover{filter:brightness(1.12)}
 #tv .tv-r{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 #tv .tv-btn{height:42px;padding:0 22px;border:0;clip-path:var(--par);display:inline-flex;align-items:center;gap:8px;font:800 15px 'Exo 2',sans-serif;cursor:pointer;color:#fff;background:var(--n1)}
 #tv .tv-btn svg{width:18px;height:18px}
@@ -10715,6 +10719,54 @@ body.st2 .game.wide .critters{opacity:0;transition:opacity .4s}
 #tv .tv-pc.mine .tv-nm::after,#tv .tv-row.mine .tv-nm::after{content:""}
 body.rm #tv .tv-s,body.rm #tv .tv-land,body.rm #tv .tv-row .tv-bar i{transition:none}
 body.rm #tv .tv-live .dot{animation:none}
+/* ---- side by side (Fable, 2026-11-26): battlefield left, leaderboard right; a hidden one gives its space to the other ---- */
+#tv .tv-body{flex:1;min-height:0;display:flex;gap:12px}
+#tv .tv-body > .tv-pane{flex:1 1 0;min-width:0}
+#tv.split .tv-body > .tv-board{flex:0 0 clamp(360px,32%,560px)}
+#tv .tv-top{grid-template-columns:1fr auto}
+/* Hide, in each panel's top-left corner, and the slim tab a hidden panel leaves at its edge */
+#tv .tv-hide{position:absolute;left:12px;top:10px;z-index:7;height:28px;padding:0 12px 0 8px;border:0;border-radius:14px;display:inline-flex;align-items:center;gap:4px;
+  background:rgba(21,26,85,.85);box-shadow:inset 0 0 0 1px rgba(111,143,255,.45);color:var(--sub);font:700 12px 'Exo 2',sans-serif;cursor:pointer}
+#tv .tv-board .tv-hide{padding:0 8px 0 12px}
+#tv .tv-hide svg{width:14px;height:14px}
+#tv .tv-hide:hover{color:#fff;background:var(--n1);box-shadow:inset 0 0 0 1px rgba(111,143,255,.8)}
+#tv .tv-hide[hidden],#tv .tv-peek[hidden]{display:none}
+#tv .tv-peek{flex:0 0 44px;border:0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;
+  background:rgba(13,15,58,.55);box-shadow:inset 0 0 0 2px rgba(63,107,255,.55);color:var(--sub);font:800 14px 'Exo 2',sans-serif;letter-spacing:.04em}
+#tv .tv-peek span{writing-mode:vertical-rl}
+#tv .tv-peek.l span{rotate:180deg}
+#tv .tv-peek svg{width:18px;height:18px}
+#tv .tv-peek:hover{color:#fff;background:var(--n1);box-shadow:inset 0 0 0 2px rgba(111,143,255,.9)}
+/* the narrow leaderboard: a small podium on top, then everyone else in one column with rank, face, name and points */
+#tv.split .tv-board{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:10px;padding:12px}
+#tv.split .tv-pod{height:clamp(120px,22vh,230px);gap:8px;padding:0 4px}
+#tv.split .tv-pc{gap:3px}
+#tv.split .tv-pc .tv-av{width:clamp(34px,5vh,58px);height:clamp(34px,5vh,58px);box-shadow:0 0 0 2px var(--c),0 0 12px color-mix(in srgb,var(--c) 60%,transparent)}
+#tv.split .tv-pc.p1 .tv-av{width:clamp(42px,6.5vh,72px);height:clamp(42px,6.5vh,72px)}
+#tv.split .tv-pc .tv-cr{width:26px;margin-bottom:-6px}
+#tv.split .tv-pc .tv-nm{font-size:13px}
+#tv.split .tv-pc .tv-pt{font-size:12px}
+#tv.split .tv-step{font-size:20px;padding-top:4px}
+#tv.split .tv-pc.p1 .tv-step{height:clamp(36px,8vh,96px)} #tv.split .tv-pc.p2 .tv-step{height:clamp(26px,5.6vh,68px)} #tv.split .tv-pc.p3 .tv-step{height:clamp(20px,4.2vh,50px)}
+#tv.split .tv-pod{align-items:flex-end}
+/* the narrower field: smaller name tags, and the rank chip only on the top three (the leaderboard beside it has the rest) */
+#tv.split .tv-grid{left:3.5%;width:93%}
+#tv.split .tv-tag{height:19px;top:calc(var(--d) / 2 - 9px);gap:3px;padding:0 7px 0 2px}
+#tv.split .tv-tag .tv-av{width:15px;height:15px}
+#tv.split .tv-tag .tv-nm{font-size:11px}
+#tv.split .tv-s:not(.r1):not(.r2):not(.r3) .tv-tag .tv-rk{display:none}
+#tv.split .tv-s:not(.r1):not(.r2):not(.r3) .tv-tag{padding-left:2px}
+#tv.split .tv-in{font-size:12.5px}
+#tv.split .tv-list{row-gap:3px}
+#tv.split .tv-row{grid-template-columns:28px 22px 1fr auto;gap:8px;padding:0 10px 0 6px;border-radius:9px}
+#tv.split .tv-row .tv-rk{width:28px;height:20px;font-size:12px}
+#tv.split .tv-row .tv-av{width:22px;height:22px}
+#tv.split .tv-row .tv-who{gap:2px}
+#tv.split .tv-row .tv-nm{font-size:13px}
+#tv.split .tv-row .tv-bar{height:3px}
+#tv.split .tv-row .tv-st > span{display:none}
+#tv.split .tv-row .tv-pt{font-size:14px}
+#tv.split .tv-mv{top:50%;right:62px;translate:0 -50%}
 /* the student game keeps running underneath but isn't drawn, so the teacher view has the machine to itself */
 body.tvon > :not(#tv){visibility:hidden!important}
 </style>
@@ -10726,21 +10778,25 @@ body.tvon > :not(#tv){visibility:hidden!important}
     board: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="12" width="6" height="10" rx="1"/><rect x="9" y="5" width="6" height="17" rx="1"/><rect x="16" y="9" width="6" height="13" rx="1"/></svg>',
     bolt: '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M14.5 1.5 L3.5 16 H11 L9 26.5 L20.5 11 H13 Z" fill="#ffc23a"/></svg>',
     hit: '<svg viewBox="0 0 24 24" fill="none" stroke="#ff4f8a" stroke-width="2.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="#ff4f8a"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
     crown: '<svg class="tv-cr" viewBox="0 0 48 34" aria-hidden="true"><path d="M3 30 L6 8 L16 18 L24 3 L32 18 L42 8 L45 30 Z" fill="#ffcf3a" stroke="#8a4a00" stroke-width="2" stroke-linejoin="round"/></svg>',
   };
   const tv = document.createElement('div'); tv.id = 'tv'; tv.hidden = true; tv.setAttribute('role', 'dialog'); tv.setAttribute('aria-label', 'Teacher view');
   tv.innerHTML = `<header class="tv-top">
       <div class="tv-l"><span class="tv-logo"><img src="assets/spacetime/ship-purple.png" alt=""></span><h1>Space Wars</h1><span class="tv-live"><i class="dot"></i><span class="tv-q"></span></span></div>
-      <div class="tv-tabs" role="tablist"><button role="tab" id="tvt-map" aria-selected="true" aria-controls="tvp-map" type="button">${ICO.map}Battlefield</button><button role="tab" id="tvt-board" aria-selected="false" aria-controls="tvp-board" type="button" tabindex="-1">${ICO.board}Leaderboard</button></div>
       <div class="tv-r"><button class="tv-btn" id="tv-shuffle" type="button">${ICO.shuf}Shuffle</button><button class="tv-btn" id="tv-exit" type="button">Student view</button></div></header>
-    <section class="tv-pane tv-field" id="tvp-map" role="tabpanel" aria-labelledby="tvt-map"><div class="tv-grid"></div><canvas class="tv-heat" aria-hidden="true"></canvas><div class="tv-ships"></div><span class="tv-key" aria-hidden="true">Strikes<i></i></span></section>
-    <section class="tv-pane tv-board" id="tvp-board" role="tabpanel" aria-labelledby="tvt-board" hidden><div class="tv-pod"></div><div class="tv-list"></div></section>`;
+    <div class="tv-body"><button class="tv-peek l" id="tvk-map" type="button" aria-controls="tvp-map" hidden>${ICO.map}<span>Battlefield</span></button>
+    <section class="tv-pane tv-field" id="tvp-map" role="region" aria-label="Battlefield"><button class="tv-hide" id="tvh-map" type="button" aria-controls="tvp-map" aria-label="Hide the battlefield">${ICO.back}Hide</button><div class="tv-grid"></div><canvas class="tv-heat" aria-hidden="true"></canvas><div class="tv-ships"></div><span class="tv-key" aria-hidden="true">Strikes<i></i></span></section>
+    <section class="tv-pane tv-board" id="tvp-board" role="region" aria-label="Leaderboard"><button class="tv-hide" id="tvh-board" type="button" aria-controls="tvp-board" aria-label="Hide the leaderboard">Hide${ICO.fwd}</button><div class="tv-pod"></div><div class="tv-list"></div></section>
+    <button class="tv-peek r" id="tvk-board" type="button" aria-controls="tvp-board" hidden>${ICO.board}<span>Leaderboard</span></button></div>`;
   document.body.appendChild(tv);
   const field = tv.querySelector('.tv-field'), ships = tv.querySelector('.tv-ships'), cv = tv.querySelector('canvas.tv-heat'), pod = tv.querySelector('.tv-pod'), list = tv.querySelector('.tv-list');
   const names = () => ['Maya', ...NAMES];
   const frac = nm => { const M = window.MAPB; if (!M?.pos?.has(nm)) return null; const p = M.baseXY(nm); return { x: p.x / (M.cols * M.cw), y: p.y / (M.rows * M.ch) }; };
   /* the field keeps a margin, so ships at the edge and the name tags under the bottom row stay whole */
-  const inset = f => f && { x: .06 + f.x * .88, y: .08 + f.y * .78 };
+  /* beside the leaderboard the field is narrower, so it uses a little more of its width (Fable, 2026-11-26) */
+  const inset = f => f && (tv.classList.contains('split') ? { x: .035 + f.x * .93, y: .08 + f.y * .78 } : { x: .06 + f.x * .88, y: .08 + f.y * .78 });
 
   /* ---- strikes: where they land (the glow), and who landed and took them (the leaderboard) ---- */
   let heat = [], logAt = 0, heatDirty = true; const flash = [], landed = new Map(), took = new Map();
@@ -10780,7 +10836,7 @@ body.tvon > :not(#tv){visibility:hidden!important}
   const rankOf = nm => names().slice().sort((x, y) => pw(y) - pw(x) || x.localeCompare(y)).indexOf(nm) + 1;
   function syncMap() {
     const M = window.MAPB; if (!M?.cr) return;
-    const w = field.clientWidth, h = field.clientHeight, fcw = w * .88 / M.cols, fch = h * .78 / M.rows, cell = Math.min(M.cw, M.ch), fcell = Math.min(fcw, fch);
+    const w = field.clientWidth, h = field.clientHeight, fcw = w * (tv.classList.contains('split') ? .93 : .88) / M.cols, fch = h * .78 / M.rows, cell = Math.min(M.cw, M.ch), fcell = Math.min(fcw, fch);
     field.style.setProperty('--fcw', fcw + 'px'); field.style.setProperty('--fch', fch + 'px');
     names().forEach(nm => { const f = frac(nm); if (!f) return; const e = ship(nm), rk = rankOf(nm), q = inset(f);
       e.style.left = (q.x * 100) + '%'; e.style.top = (q.y * 100) + '%';
@@ -10808,7 +10864,7 @@ body.tvon > :not(#tv){visibility:hidden!important}
     const podHTML = order.map((nm, i) => { if (!nm) return '<div class="tv-pc"></div>'; const k = [2, 1, 3][i];
       return `<div class="tv-pc p${k}">${k === 1 ? ICO.crown : ''}${avHTML(nm, 'tv-av')}<span class="tv-nm">${nm}</span><b class="tv-pt">${fmtP(pw(nm))}</b><span class="tv-step">${rankOf(nm)}</span></div>`; }).join('');
     if (pod.dataset.k !== podHTML) { pod.dataset.k = podHTML; pod.innerHTML = podHTML; }
-    const rest = all.slice(3), cols = rest.length > 9 ? 2 : 1, rows = Math.max(1, Math.ceil(rest.length / cols));
+    const rest = all.slice(3), cols = !shown.map && rest.length > 9 ? 2 : 1, rows = Math.max(1, Math.ceil(rest.length / cols));
     list.style.setProperty('--cols', cols); list.style.setProperty('--rows', rows);
     const html = rest.map(nm => { const rk = rankOf(nm);
       return `<div class="tv-row${rk <= 3 ? ' r' + rk : ''}${mate(nm)?.over ? ' over' : ''}" aria-label="${nm}: rank ${rk}, ${fmtP(pw(nm))} points, ${landed.get(nm) || 0} strikes landed, struck ${took.get(nm) || 0} times">
@@ -10820,7 +10876,7 @@ body.tvon > :not(#tv){visibility:hidden!important}
     if (!S) return;
     const live = S.mates.filter(m => !m.over).length + 1, qs = S.mates.map(m => Math.min(QS.length, m.__tvq ?? (S.q + 1))).sort((a, b) => a - b), mid = qs[qs.length >> 1] || S.q + 1;
     const q = `<b>Question ${Math.min(QS.length, mid)}</b> of ${QS.length} · ${live} playing`; const qe = tv.querySelector('.tv-q'); if (qe.innerHTML !== q) qe.innerHTML = q;
-    if (tab === 'map') syncMap(); else syncBoard();
+    if (shown.map) syncMap(); if (shown.board) syncBoard();
   }
   /* while the teacher watches, the class keeps playing: a few classmates answer each beat and take their turns */
   function beat() {
@@ -10829,24 +10885,36 @@ body.tvon > :not(#tv){visibility:hidden!important}
       if (Math.random() < .62) { m.c++; m.power += P_RIGHT; m.bars++; }
       if (m.rq >= ROUND) { simTurn(m, m.bars, m.rq); m.bars = 0; m.rq = 0; } }
   }
-  /* tabs */
-  let tab = 'map';
-  function show(t) {
-    tab = t;
-    [['map', '#tvt-map', '#tvp-map'], ['board', '#tvt-board', '#tvp-board']].forEach(([k, b, p]) => { const on = k === t, btn = tv.querySelector(b); btn.setAttribute('aria-selected', on); btn.tabIndex = on ? 0 : -1; tv.querySelector(p).hidden = !on; });
-    tv.querySelector('#tv-shuffle').hidden = t !== 'map';
-    heatDirty = true; drawHeat.at = 0; sync();
+  /* the two panels, side by side (Fable, 2026-11-26): the designer asked for the battlefield on the left and the
+     leaderboard on the right, each one able to be hidden, with the other filling the space. They were two tabs, one
+     at a time. Then: no tabs. Each panel has its own Hide in its corner; a hidden panel leaves a slim tab at its edge
+     (left for the battlefield, right for the leaderboard) that brings it back. One panel always stays, so the last
+     one has no Hide. The choice is remembered in this browser */
+  const shown = { map: true, board: true };
+  try { const v = JSON.parse(localStorage.getItem('fable-tv-panels') || 'null'); if (v && (v.map || v.board)) { shown.map = !!v.map; shown.board = !!v.board; } } catch (e) {}
+  function show(k) {
+    if (k && shown[k] && !shown[k === 'map' ? 'board' : 'map']) return;   /* the last panel showing stays */
+    if (k) shown[k] = !shown[k];
+    try { localStorage.setItem('fable-tv-panels', JSON.stringify(shown)); } catch (e) {}
+    ['map', 'board'].forEach(n => { const other = n === 'map' ? 'board' : 'map';
+      tv.querySelector('#tvp-' + n).hidden = !shown[n]; tv.querySelector('#tvk-' + n).hidden = shown[n];
+      tv.querySelector('#tvh-' + n).hidden = !shown[other]; });
+    tv.classList.toggle('split', shown.map && shown.board);
+    tv.querySelector('#tv-shuffle').hidden = !shown.map;
+    pod.dataset.k = ''; list.dataset.k = ''; heatDirty = true; drawHeat.at = 0; sync();
+    if (k) announce(shown.map && shown.board ? 'Battlefield and leaderboard.' : shown.map ? 'Battlefield only.' : 'Leaderboard only.');
   }
-  tv.querySelector('#tvt-map').addEventListener('click', () => show('map'));
-  tv.querySelector('#tvt-board').addEventListener('click', () => show('board'));
-  tv.querySelector('.tv-tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const t = tab === 'map' ? 'board' : 'map'; show(t); tv.querySelector(t === 'map' ? '#tvt-map' : '#tvt-board').focus(); });
+  ['map', 'board'].forEach(n => ['#tvh-', '#tvk-'].forEach(k => tv.querySelector(k + n).addEventListener('click', () => {
+    show(n); tv.querySelector((shown[n] ? '#tvh-' : '#tvk-') + n)?.focus(); })));
+  /* the glow is drawn to the field's size, so it is redrawn when the field gets wider or narrower */
+  if (window.ResizeObserver) new ResizeObserver(() => { heatDirty = true; drawHeat.at = 0; }).observe(field);
   let syncT = 0, beatT = 0, back = null;
   function open(on) {
     tv.hidden = !on; document.body.classList.toggle('tvon', on); clearInterval(syncT); clearInterval(beatT);
     if (!on) { (back || document.querySelector('#pc-teacher'))?.focus?.(); announce('Student view.'); return; }
-    back = document.activeElement; show(tab); syncT = setInterval(sync, 250); beatT = setInterval(beat, 1300);
-    tv.querySelector(tab === 'map' ? '#tvt-map' : '#tvt-board').focus();
-    announce('Teacher view. Battlefield and Leaderboard tabs.');
+    back = document.activeElement; show(); syncT = setInterval(sync, 250); beatT = setInterval(beat, 1300);
+    tv.querySelector('#tv-exit').focus();
+    announce('Teacher view. Battlefield on the left, leaderboard on the right; either can be hidden.');
   }
   window.__teacher = open;
   /* shuffle: everyone gets a new spot on the battlefield, here and on the students' map */
@@ -15268,7 +15336,7 @@ body.rm .intro2 .i2-stars{animation:none}
     const RM = !!P.rm, GW = G.offsetWidth, GH = G.offsetHeight, K = Math.min(GW / 1366, GH / 657);
     const ov = document.createElement('div'); ov.className = 'intro2' + (RM ? ' still' : '');
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'How to play Space Wars');
-    const NDOTS = 6;
+    const NDOTS = 5;
     ov.innerHTML = `<i class="i2-stars"></i><div class="mapv m-circle i2field" data-strike="mid"><div class="wrap i2cam"></div></div>
       <div class="i2-title"><h1>SPACE WARS</h1></div>
       <div class="i2-cap"></div>
@@ -15358,11 +15426,12 @@ body.rm .intro2 .i2-stars{animation:none}
     /* the charge: a small Strike battery under your ship. A right answer lights a cell, it fills gold before the
        strike, and the strike drains it (Fable, 2026-11-23) */
     let bt = null;
-    function batt() { if (bt || !cast.me) return; bt = document.createElement('i'); bt.className = 'i2-batt'; bt.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 1.5 L4.5 13.2 H10.8 L8.4 22.5 L19.5 9.6 H13.1 Z"/></svg><i></i><i></i><i></i>';
+    function batt() { if (bt || !cast.me) return; bt = document.createElement('i'); bt.className = 'i2-batt'; bt.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 1.5 L4.5 13.2 H10.8 L8.4 22.5 L19.5 9.6 H13.1 Z"/></svg><b class="fl"></b>';
       bt.style.left = cast.me.x + 'px'; bt.style.top = (cast.me.y + 56 * K + 36) + 'px'; cam.appendChild(bt); requestAnimationFrame(() => bt.classList.add('on')); }
-    function cellOn(n, quiet) { batt(); [...bt.querySelectorAll('i')].forEach((c, i) => c.classList.toggle('on', i < n)); if (quiet) return; if (!RM) { bt.classList.remove('pop'); void bt.offsetWidth; bt.classList.add('pop'); } snd('cell'); }
+    /* one continuous fill, like the game's meter (2026-11-25): three right answers fill it a third at a time */
+    function cellOn(n, quiet) { batt(); bt.style.setProperty('--f', Math.min(1, n / 3).toFixed(3)); if (quiet) return; if (!RM) { bt.classList.remove('pop'); void bt.offsetWidth; bt.classList.add('pop'); } snd('cell'); }
     function full(quiet) { batt(); cellOn(3, true); if (quiet && bt.classList.contains('full')) return; bt.classList.add('full'); if (quiet) return; if (!RM) { bt.classList.remove('pop'); void bt.offsetWidth; bt.classList.add('pop'); } snd('coin'); }
-    function drain(quiet) { if (!bt || bt.classList.contains('spent')) return; bt.classList.add('spent'); bt.classList.remove('full'); bt.querySelectorAll('i').forEach(c => c.classList.remove('on')); if (!quiet) snd('spent'); }
+    function drain(quiet) { if (!bt || bt.classList.contains('spent')) return; bt.classList.add('spent'); bt.classList.remove('full'); bt.style.setProperty('--f', 0); if (!quiet) snd('spent'); }
     const BEATS = [
       /* the title gets 3.4 s: the page is still busy for about a second after load, so its fade starts late */
       { dur: 3400, dot: -1,
@@ -15422,21 +15491,9 @@ body.rm .intro2 .i2-stars{animation:none}
           after(3000, () => box.classList.remove('on')); },
         settle() { ['t1', 't2'].forEach(shrink); drain(true);
           cam.querySelectorAll('.i2-box,.i2-beam,.mb-wave,.mb-dmg').forEach(e => e.remove()); } },
-      { dur: 3500, dot: 5,
-        enter() { dimAllBut([cast.me, cast.c]); snd('beat');
-          say('Or <em>shield</em> to block a strike', 'It stops the next one aimed at you', 'Or shield to block a strike');
-          dome = fx('i2-dome'); const dd = cast.me.d * 1.5; Object.assign(dome.style, { left: cast.me.x + 'px', top: cast.me.y + 'px', width: dd + 'px', height: dd + 'px' });
-          if (RM) dome.style.opacity = 1; else dome.animate([{ scale: .4, opacity: 0 }, { scale: 1.06, opacity: 1, offset: .7 }, { scale: 1, opacity: 1 }], { duration: 600, delay: 250, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'both' });
-          after(300, () => snd('shield'));
-          after(1400, () => { const s = { x: cast.c.x, y: cast.c.y }, m = { x: cast.me.x, y: cast.me.y }, dx = m.x - s.x, dy = m.y - s.y, L = Math.hypot(dx, dy);
-            const edge = { x: m.x - dx / L * dd / 2, y: m.y - dy / L * dd / 2 }; beam(s, edge, 'cool', 480); snd('fire'); });
-          after(1650, () => { anim(dome, [{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' }); ring({ x: cast.me.x, y: cast.me.y }, dd);
-            const w = fx('i2-word'); w.textContent = 'BLOCKED'; w.style.left = cast.me.x + 'px'; w.style.top = (cast.me.y - dd / 2 - 22 * K) + 'px';
-            anim(w, [{ scale: 1.6, opacity: 0 }, { scale: .95, opacity: 1, offset: .6 }, { scale: 1, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.2,.3,1)', fill: 'both' });
-            snd('blocked'); });
-          after(3000, () => { if (dome) anim(dome, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }); }); },
-        settle() { cam.querySelectorAll('.i2-dome,.i2-word,.i2-beam,.i2-ring').forEach(e => e.remove()); dome = null; } },
-      { dur: 2000, dot: 6, last: true,
+      /* the shield step ("Or shield to block a strike") is off the intro (2026-11-27, the designer). Shield is still in
+         the game; its key says what it does when the turn comes */
+      { dur: 2000, dot: 5, last: true,
         enter() { undim(); snd('beat'); say('Your <em>first question</em> is coming', '', 'Your first question is coming');
           /* the zoom would enlarge the spent battery under your ship until it sat on this line: it fades out first */
           bt?.classList.remove('on');
@@ -15569,12 +15626,16 @@ body.rm .nextln,body.rm .nextln .bar::after{animation:none!important}
        over 0.9s, and measuring mid-ease sent the camera off to one side. The field's origin is its top left, so at
        full size your ship is its offset inside the map plus its own position */
     const er = m.el.getBoundingClientRect(), gr = G.getBoundingClientRect();
-    const px = er.left + m.wrap.offsetLeft + p.x, py = er.top + m.wrap.offsetTop + p.y;      /* your ship, on screen */
+    let px = er.left + m.wrap.offsetLeft + p.x, py = er.top + m.wrap.offsetTop + p.y;        /* your ship, on screen */
+    /* after Shield the field is still zoomed in on your dome (Fable, 2026-11-25): measure the ship where it is shown */
+    const shz = !!m.__shz, mr = shz && m.wrap.querySelector('.terr.me')?.getBoundingClientRect();
+    if (mr) { px = mr.left + mr.width / 2; py = mr.top + mr.height / 2; }
     const tx = gr.left + gr.width / 2, ty = gr.top + gr.height * .46;                           /* where it should end up */
     /* the map's zoom pivot is pinned by an older rule (top right, !important), so the move is worked out around that
        pivot instead of moving it: at zoom s, a point P lands at O + s(P - O) + t, so t = T - O - s(P - O) */
     const [o1, o2] = getComputedStyle(m.el).transformOrigin.split(' ').map(parseFloat), Ox = er.left + o1, Oy = er.top + o2;
-    const at = s => `${(tx - Ox - s * (px - Ox)).toFixed(1)}px ${(ty - Oy - s * (py - Oy)).toFixed(1)}px`;
+    const at0 = s => `${(tx - Ox - s * (px - Ox)).toFixed(1)}px ${(ty - Oy - s * (py - Oy)).toFixed(1)}px`;
+    const sc = s => shz ? 1 + (s - 1) * .35 : s, at = s => at0(sc(s));
     G.classList.add('homing'); m.el.classList.add('homing');
     /* the turn ends on you: a glide that settles on your ship, a beat, and the field dims as the screen comes down over
        it. It used to push on through your ship into the cockpit; the cockpit never leaves now (2026-11-23), so there
@@ -15582,9 +15643,9 @@ body.rm .nextln,body.rm .nextln .bar::after{animation:none!important}
     const D = 1100;
     m.__home = m.el.animate([
       { translate: '0px 0px', scale: 1, opacity: 1, easing: 'cubic-bezier(.4,0,.2,1)' },
-      { translate: at(1.5), scale: 1.5, opacity: 1, offset: .5 },
-      { translate: at(1.58), scale: 1.58, opacity: 1, offset: .66, easing: 'ease-in' },
-      { translate: at(1.7), scale: 1.7, opacity: 0 }], { duration: D, fill: 'forwards' });
+      { translate: at(1.5), scale: sc(1.5), opacity: 1, offset: .5 },
+      { translate: at(1.58), scale: sc(1.58), opacity: 1, offset: .66, easing: 'ease-in' },
+      { translate: at(1.7), scale: sc(1.7), opacity: 0 }], { duration: D, fill: 'forwards' });
     /* the screen starts down as the field dims, so they cross */
     setTimeout(done, D * .62);
   }
@@ -15599,7 +15660,7 @@ body.rm .nextln,body.rm .nextln .bar::after{animation:none!important}
     if (P.rm || last() || !m?.el || !G.classList.contains('wide')) return _rq.apply(self, a);
     going = true;
     /* Shield zooms in on you first: wait for that to come back out before the camera moves */
-    const ready = () => !m.el.classList.contains('shfocus') && !G.classList.contains('shfocus');
+    const ready = () => m.__shz || (!m.el.classList.contains('shfocus') && !G.classList.contains('shfocus'));
     /* as the field dims, the screen starts down (blank until the question is built) and the rest of the way back runs */
     const start = () => fly(m, () => { m.busy = false; A.mode = null; flown = true; window.__monDown?.(); _rq.apply(self, a); });
     if (ready()) start(); else { const w = setInterval(() => { if (ready()) { clearInterval(w); setTimeout(start, 650); } }, 100); }
@@ -16190,7 +16251,9 @@ body.rm #st2hud .batt.flare .sh,body.rm #st2hud .bd.fpop,body.rm #st2hud .fring.
   const hud = () => document.getElementById('st2hud');
   /* the battery's level follows the cells that have landed (the bolt's arrival), not the answer click */
   const lit = () => document.querySelectorAll('#st2hud .fill i.on:not(.pend)').length;
-  const lvl = n => { try { const m = hitOf(ROUND) || 500; return Math.max(0, Math.min(1, hitOf(Math.min(n, ROUND)) / m)); } catch (e) { return 0; } };
+  /* the share of the set's questions you got right (2026-11-25): one continuous fill, so a set of 4 or 5 fills the
+     same bar in smaller steps. It used to follow the strike's strength (20%, 60%, full), marked with two ticks */
+  const lvl = n => { try { return Math.max(0, Math.min(1, n / (ROUND || 3))); } catch (e) { return 0; } };
   let last = -1, tFlare = 0;
   function build() {
     const b = document.querySelector('#st2hud .batt'); if (!b || b.querySelector('.ff')) return b;
@@ -16310,6 +16373,70 @@ html body.st2.st2.st2.st2 #game#game .intro2 .i2-line{font-size:32px!important;l
 (() => {
   /* the title is on screen the moment the page loads: fetch the face now, so the first frame already has it */
   try { document.fonts?.load('84px Stormfaze'); } catch (e) {}
+})();
+</script>
+<style>
+/* ===== Fable: a continuous charge meter, and no capsule as the turn opens (2026-11-25) =====
+   The designer: the strike meter is built for 3 answers, but a set may be 4 or 5 questions, so make it one meter
+   that fills rather than 3 segments. And: after the questions, a battery cracks in the centre; remove it.
+
+   The meter (top left of the screen) was already one bar, but two tick marks cut it at the strike strengths (20%
+   and 60%) and it jumped to them. Now it has no marks and fills by the share of the set you got right, gliding to
+   each new level, with a bright leading edge and a slow current running through the charge. The Strike key's three
+   dashes become one small bar filled the same way. */
+html body #st2hud .batt .tk{display:none!important}
+html body #st2hud .batt .ff{transform:translateX(calc((var(--f,0) - 1) * 100%))!important;transform-origin:0 50%;
+  transition:transform .6s cubic-bezier(.3,.75,.25,1)!important;overflow:hidden;border-radius:0 6px 6px 0}
+/* the leading edge: a bright line where the charge stops */
+html body #st2hud .batt .ff::after{content:'';position:absolute;right:0;top:2px;bottom:2px;width:3px;border-radius:2px;z-index:2;
+  background:rgba(235,252,255,.95);box-shadow:0 0 8px rgba(150,235,255,.95)}
+html body #st2hud .batt.fullgold .ff::after{opacity:0}
+/* the current: soft light drifting through the charge, only while there is any */
+html body #st2hud .batt .ff .w{position:absolute;top:0;bottom:0;left:0;width:200%;z-index:1;opacity:.55;pointer-events:none;
+  background:repeating-linear-gradient(100deg,transparent 0 22px,rgba(255,255,255,.22) 22px 34px,transparent 34px 60px);
+  animation:fcur 2.4s linear infinite;will-change:transform}
+@keyframes fcur{to{transform:translateX(-60px)}}
+body.rm #st2hud .batt .ff .w{animation:none}
+@media (prefers-reduced-motion: reduce){#st2hud .batt .ff .w{animation:none}html body #st2hud .batt .ff{transition:none!important}}
+body.rm #st2hud .batt .ff{transition:none!important}
+
+/* the Strike key: one bar, the same fill */
+html body.st2 .game #ck-strike .cpip{display:block!important;position:relative;width:114px;height:8px;border-radius:4px;overflow:hidden;
+  background:rgba(70,22,8,.55);box-shadow:inset 0 0 0 1px rgba(255,200,140,.3)}
+html body.st2 .game #ck-strike .cpip i{display:none!important}
+html body.st2 .game #ck-strike .cpip::after{content:'';position:absolute;inset:0;border-radius:4px;transform-origin:0 50%;transform:scaleX(var(--f,0));
+  background:linear-gradient(180deg,#ffe08a,#ffa42a);box-shadow:0 0 10px rgba(255,190,80,.85)}
+html body.st2 .game #ck-strike.full .cpip::after{background:linear-gradient(180deg,#fff6c4,#ffb63a);box-shadow:0 0 14px rgba(255,210,100,.95)}
+</style>
+<script>
+(() => {
+  /* the current inside the meter's fill */
+  setInterval(() => { const f = document.querySelector('#st2hud .batt .ff'); if (f && !f.querySelector('.w')) { const w = document.createElement('i'); w.className = 'w'; f.appendChild(w); } }, 300);
+  /* the Strike key's bar: the share of the set you got right, the same as the meter */
+  setInterval(() => {
+    if (typeof S === 'undefined' || !S) return;
+    const p = document.querySelector('#ck-strike .cpip'); if (!p) return;
+    const r = Math.max(0, Math.min(ROUND, S.tierRight ?? 0));
+    p.style.setProperty('--f', (ROUND ? r / ROUND : 0).toFixed(3));
+  }, 150);
+
+  /* No capsule as the turn opens. A gold battery used to drop into the middle of the battlefield, crack in two and
+     throw the Shield and Strike cards into their keys (the "loot drop"). The keys now just rise onto the dash, a
+     beat apart, with the turn's sound; a click or key works the moment they show, as before. */
+  const hook = () => {
+    if (typeof lootDrop !== 'function' || typeof finishLoot !== 'function') return setTimeout(hook, 100);
+    if (window.lootDrop.__fable) return;
+    const f = function () {
+      finishLoot();
+      if (P.rm) return;
+      window.SFX?.play('turn');
+      ['#ck-shield', '#ck-strike'].forEach((s, i) => document.querySelector(s)?.animate(
+        [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }],
+        { duration: 360, delay: 120 + i * 90, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+    };
+    f.__fable = true; window.lootDrop = f;
+  };
+  hook();
 })();
 </script>
 <!-- FABLE END -->
